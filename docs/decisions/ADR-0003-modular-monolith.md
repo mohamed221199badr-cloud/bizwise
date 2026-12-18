@@ -1,7 +1,7 @@
 # ADR-0003: Modular Monolith Initially
 
 - Date: 2026-12-18
-- Status: Proposed
+- Status: Accepted (baseline confirmed 2026-12-18)
 - Decision owner: Mohamed
 
 ## Context

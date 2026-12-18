@@ -13,3 +13,19 @@ Chronological summary. The ADR is the authoritative record for each decision.
 | 2026-12-18 | Hybrid industry templates with customization | Proposed | [ADR-0007](decisions/ADR-0007-industry-templates.md) |
 | 2026-12-18 | Initial technology stack | Proposed | [ADR-0008](decisions/ADR-0008-technology-stack.md) |
 | 2026-12-18 | Documentation, ADR, and handover system | Accepted | [ADR-0009](decisions/ADR-0009-documentation-handover-system.md) |
+
+## 2026-12-18 — Preview plus review staging
+
+After a customer file is preserved, BIZWISE will preview it and read rows into a review staging area. No row becomes an official customer before human approval.
+
+## 2026-12-18 — Column mapping
+
+The system may suggest column mappings from headers and value patterns, but a human must confirm or correct them before processing. Confirmed mappings may be reused for future files.
+
+## 2026-12-18 — Simple start: manual user input
+
+Mohamed simplified the immediate start: begin with one data-acquisition path, direct user input, before expanding to more sources.
+
+## 2026-12-18 — Product foundation baseline
+
+BIZWISE is two-sided. First prototype is one restaurant with owner and customer paths. Manual user input is the first data-acquisition implementation. Modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security are the current baseline.

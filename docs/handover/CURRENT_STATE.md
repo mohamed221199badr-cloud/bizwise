@@ -58,3 +58,12 @@ Mohamed chose to follow the mini-RAG beginning sequence and terminology: archite
 ## Implementation through Episode 7 — 18 Dec 2026
 
 Implemented locally in `src/`: FastAPI app, base route, customer-import upload route, Base/Business/CustomerImport controllers, settings, ResponseSignal, chunked file writing, safe unique filenames, and business-folder storage. Tests: 4 passed, 1 warning. No database/auth/tenant-isolation implementation yet. Summary PDF: `docs/book/episodes-01-07-summary.pdf` (6 pages).
+
+Decision: customer-file flow is preview plus review staging; direct customer creation from an uploaded file is rejected.
+
+M1 implemented locally 2026-12-18: PostgreSQL DATABASE_URL setting, SQLAlchemy Base/engine/session, Alembic setup, database health endpoint, Docker Compose PostgreSQL service, tests. Live PostgreSQL connection not verified on this machine because Docker/PostgreSQL are unavailable; health path verified with SQLite test override. Full suite: 6 passed, 1 warning.
+
+
+## M1 update — 18 December 2026
+
+M1 database foundation implemented: PostgreSQL `DATABASE_URL`, SQLAlchemy Base/engine/session, Alembic setup, `/api/v1/health/database`, Docker Compose PostgreSQL, illustrated Chapter 1 book PDF. Full tests: 6 passed, 1 warning. Live PostgreSQL not verified on build machine; health/session path verified with SQLite test override. Next decision: M2 identity/business profile.

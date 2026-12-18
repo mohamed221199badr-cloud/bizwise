@@ -4,15 +4,15 @@
 
 BIZWISE is a working name and may change. Do not hard-couple architecture, package names, or database design to the brand without approval.
 
-The product serves small and medium-sized businesses with no ERP or reliable data-collection system. It starts with a Data Foundation: Data Onboarding for existing information and Operational Data Capture for new information.
+BIZWISE is a two-sided modular business platform. The first prototype is one restaurant: owner profile/menu/orders and customer browse/order/status. Data Foundation remains a core requirement, beginning with manual user input.
 
 ## Current state
 
 - Local implementation through mini-RAG Episode 7 concepts exists: architecture, controllers, routes, settings, and customer-file upload.
-- No database, authentication, deployment, or Git repository exists yet.
-- No Git repository, branch, or commit has been verified for this local documentation set.
-- The first approved vertical slice is customers only.
-- Tenant isolation, industry templates, module boundaries, and the final technology stack still require explicit decisions where marked Proposed.
+- Public GitHub repository exists: mohamed221199badr-cloud/bizwise, initial commit aa64037.
+- M1 database foundation exists locally: PostgreSQL settings, SQLAlchemy, Alembic, health endpoint, Docker Compose, tests (6 passed, 1 warning; live PostgreSQL verification still owed). No authentication, restaurant profile, menu, orders, or deployment exists yet.
+- Confirmed baseline: modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security.
+- Industry templates and detailed module boundaries still require explicit decisions where marked Proposed.
 
 Read [docs/handover/CURRENT_STATE.md](docs/handover/CURRENT_STATE.md) for the verified snapshot.
 

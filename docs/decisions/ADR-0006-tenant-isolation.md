@@ -1,7 +1,7 @@
 # ADR-0006: Tenant-Isolation Strategy
 
 - Date: 2026-12-18
-- Status: Proposed
+- Status: Accepted (baseline confirmed 2026-12-18)
 - Decision owner: Mohamed
 
 ## Context

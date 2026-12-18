@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 1 · M1 Database Foundation · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.55;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.88),rgba(3,35,32,.25) 48%,rgba(3,35,32,.72))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.cover p{color:#e7f5ef}.cover .small{color:#cfe8dc}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}.illustration{width:100%;border-radius:14px;border:1px solid #d7e6df;margin:10px 0}.caption{text-align:center;color:#557;font-size:9pt;margin-top:-4px}
+.kicker{color:#0b6e4f;font-weight:700;letter-spacing:2px}.cover h1{font-size:34pt;line-height:1.1;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:28px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9.5pt;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.small{color:#555}.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-01-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 1</span><h1>The Road Before<br>the Restaurant</h1><p>M1 Database Foundation: decisions, tools, code, alternatives, failure cases, and tests.</p><p class="small">Working name · Implemented locally 18 December 2026 · Tests: 6 passed, 1 warning · Live PostgreSQL verification still owed</p></div></section>
+<h2>1. The situation</h2><p>A restaurant owner creates a profile. A customer places an order. The server restarts. If the order disappears, the product has failed at its first promise. Before M1, BIZWISE could receive a customer file, but it had no database for businesses, menus, or orders.</p><div class="card"><b>Problem:</b> build one safe, repeatable road from an API request to permanent storage before adding restaurant features.</div>
+<h2>2. The whole journey</h2><div class="flow"><span>Customer</span><span>→ FastAPI</span><span>→ SQLAlchemy</span><span>→ psycopg</span><span>→ PostgreSQL</span></div>
+<img class="illustration" src="assets/chapter-01-order-journey.webp"><p class="caption">One order ticket travels from the waiter to the secure database.</p><p>FastAPI receives. SQLAlchemy organizes. psycopg drives. PostgreSQL stores. Alembic evolves the schema. Docker Compose runs PostgreSQL locally. Pytest verifies.</p>
+<h2>3. Each tool</h2>
+<h3>FastAPI — the waiter</h3><p>Receives HTTP requests, validates input shape, calls application logic, and returns responses. It does not store orders.</p>
+<h3>PostgreSQL — the safe notebook</h3><p>Stores records permanently; enforces relationships and constraints; supports transactions, concurrency, and Row-Level Security for tenant isolation.</p>
+<h3>SQLAlchemy — translator and organizer</h3><p>Python models and sessions become SQL operations. It gives every module one structured database path while still allowing raw SQL for special queries.</p>
+<h3>psycopg — the driver</h3><p>The low-level library that speaks PostgreSQL's protocol. That is why the URL begins <code>postgresql+psycopg://</code>.</p>
+<h3>Alembic — construction history</h3><p>Turns schema changes into versioned migrations so another machine can rebuild the same database shape safely.</p>
+<h3>Pydantic Settings — configuration reader</h3><p>Reads <code>DATABASE_URL</code> from the environment, keeping secrets and machine-specific values outside Git.</p>
+<h3>Docker Compose — local kitchen setup</h3><p>Starts free local PostgreSQL with a persistent volume. Restarting the container should not erase development data.</p>
+<h3>Pytest — inspector</h3><p>Proves configuration and health behavior before domain features depend on them.</p>
+<h2 class="pagebreak">4. Decisions: why, and when alternatives win</h2>
+<table><tr><th>Decision</th><th>Why now</th><th>When alternative wins</th></tr>
+<tr><td>PostgreSQL before features</td><td>Relational records must survive restarts; transactions, constraints, RLS.</td><td>SQLite for single-user local tools; MongoDB for weakly related documents.</td></tr>
+<tr><td>SQLAlchemy</td><td>One explicit model/session path for all modules.</td><td>Raw SQL for tiny scripts or a few optimized queries.</td></tr>
+<tr><td>Alembic from day one</td><td>Repeatable schema history across machines.</td><td>Manual SQL only for throwaway prototypes.</td></tr>
+<tr><td>Session per request</td><td>Isolated work; always closed; no connection leaks.</td><td>Long-lived sessions almost never win in web APIs.</td></tr>
+<tr><td>DATABASE_URL configuration</td><td>Local/test/production differ; secrets stay out of Git.</td><td>Hard-coding only for minutes-long experiments.</td></tr>
+<tr><td>Health endpoint</td><td>Honest proof the database road is open.</td><td>Skip only when nobody operates the system.</td></tr>
+<tr><td>Docker Compose</td><td>Free repeatable local PostgreSQL.</td><td>Hosted DB when public deployment/backups justify it.</td></tr>
+<tr><td>No business tables in M1</td><td>Verify foundation alone; failures are diagnosable.</td><td>All-at-once only when speed beats understanding.</td></tr></table>
+<div class="card"><b>Timing rule:</b> decide the foundation when the first record must survive; decide domain tables when the workflow is clear; add scale tools only when measured pain appears.</div>
+<h2>5. The code, piece by piece</h2>
+<h3>Database address</h3><div class="code">DATABASE_URL: str = "postgresql+psycopg://..."</div><p><b>What:</b> tells the app where PostgreSQL lives. <b>Why:</b> environments differ. <b>If removed:</b> modules hard-code connections and secrets leak into code.</p>
+<h3>Shared model base</h3><div class="code">class Base(DeclarativeBase):
+    pass</div><p>Future User, Business, MenuItem, and Order models inherit from Base. Alembic uses this registry to discover tables.</p>
+<h3>Engine</h3><div class="code">engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True)</div><p>Manages connections. <code>pool_pre_ping</code> checks reused connections so stale connections after a database restart do not poison requests.</p>
+<h3>Session lifecycle</h3><div class="code">def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()</div><p>One session per request. The <code>finally</code> block closes it even after errors, preventing connection leaks.</p>
+<h3>Health check</h3><div class="code">db.execute(text("SELECT 1"))</div><p>The smallest possible database question. Success returns ok; failure returns 503 unavailable instead of pretending.</p>
+<h2>6. Failure cases</h2><ul><li>Server restarts and orders vanish: persistence was never real.</li><li>Sessions are not closed: connections leak until requests fail.</li><li>Schema edited manually: another server cannot reproduce it.</li><li>Business ID trusted alone: one tenant may reach another tenant's data; membership checks plus RLS are required in later milestones.</li><li>Health endpoint lies: operators debug restaurant code while PostgreSQL is down.</li></ul>
+<h2>7. Verification</h2><p>Full suite after M1: <b>6 passed, 1 warning</b>. The warning is a Starlette TestClient deprecation warning. Because the build machine had no Docker/PostgreSQL server, the health/session path was verified with a SQLite test override; default configuration remains PostgreSQL. Live PostgreSQL verification is still owed.</p>
+<h2>8. Stop and check</h2><ol><li>Which tool stores the order permanently?</li><li>Why does the URL contain both postgresql and psycopg?</li><li>What breaks if sessions are never closed?</li><li>When would SQLite be the better decision?</li></ol>
+<h2>Answers</h2><ol><li>PostgreSQL.</li><li>PostgreSQL is the database; psycopg is the Python driver.</li><li>Connections leak until the app cannot reach the database.</li><li>For a single-user local tool without multi-tenant or concurrency needs.</li></ol>
+<h2>Interview answer</h2><div class="card">We separated configuration, engine, session lifecycle, migrations, and health checking before adding domain tables, so every module uses one tested database path and failures are diagnosable.</div>
+</body></html>

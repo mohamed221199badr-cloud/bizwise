@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bizwise
+      POSTGRES_USER: bizwise
+      POSTGRES_PASSWORD: bizwise
+    ports:
+      - "5432:5432"
+    volumes:
+      - bizwise_pgdata:/var/lib/postgresql/data
+volumes:
+  bizwise_pgdata:

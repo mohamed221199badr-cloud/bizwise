@@ -56,3 +56,5 @@ Episodes 1–7 implementation is complete locally and tested. Next is Mohamed re
 Before implementing any future episode terminology, present the concrete situation and decision options to Mohamed and wait for his choice. Implementation starts only after that decision.
 
 Course relationship correction: BIZWISE is completely different. Use terminology and engineering method flexibly, in our own words; do not adhere literally or reuse the author's wording. Add BIZWISE-specific capabilities when the product needs them, after Mohamed's decision.
+
+Working rhythm confirmed by Mohamed: make decisions together first, then explain the resulting code, then produce/update the book chapter.
