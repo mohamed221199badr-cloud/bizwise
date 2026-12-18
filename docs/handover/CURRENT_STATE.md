@@ -1,0 +1,60 @@
+# Current State
+
+Last verified: 2026-12-18
+
+## Status
+
+Documentation and architecture discovery. No application implementation has started.
+
+## Current milestone
+
+Design the Data Foundation customers-only first slice.
+
+## Implemented and tested
+
+- Implemented application features: none.
+- Tested application features: none.
+- Documentation set: created locally as an isolated documentation workspace.
+- Tenant-isolation decision chapter: 10-page book-style PDF with editable HTML source in `docs/book/`; ADR-0006 remains Proposed.
+
+## Approved decisions
+
+- Greenfield, isolated project; later real-workflow pilot in its own isolated setup.
+- Data-first direction with Data Onboarding and Operational Data Capture.
+- Customers-only first vertical slice.
+- One user may belong to many businesses, with a separate role per business.
+- Documentation, ADR, and handover system.
+
+## Proposed, not approved
+
+- Modular monolith as the initial deployment shape.
+- Tenant isolation through shared schema, application checks, and Row-Level Security.
+- Hybrid industry templates with customization.
+- Initial technology stack.
+- Detailed module boundaries and API contracts.
+
+## Repository state
+
+No BIZWISE GitHub repository, local Git repository, branch, or commit was found or verified when this documentation was created. These files were prepared locally only. Nothing was committed, pushed, merged, published, or deployed.
+
+## Known gaps and blockers
+
+- Tenant-isolation decision is deferred by Mohamed; ADR-0006 remains Proposed.
+- Customer core/custom field boundary is pending.
+- Authentication and first-slice roles are pending.
+- Duplicate identity and merge rules are pending.
+- Source-file storage and retention rules are pending.
+- Final stack and repository setup are pending.
+- Project name is a working name and may change.
+
+## Next recommended action
+
+Follow the mini-RAG-style sequence for the customer-file feature: architecture, controller logic, then API route. Return to tenant isolation later.
+
+## Learning/build sequence update — 18 Dec 2026
+
+Mohamed chose to follow the mini-RAG beginning sequence and terminology: architecture first, then controllers containing logic, then an API route per feature, with database work later as in the course. Start from Episode 7 file-upload concepts and apply them gradually to the BIZWISE customer-file feature. This transfers method and terminology only; BIZWISE isolation still applies and no mini-RAG code/data is imported.
+
+## Implementation through Episode 7 — 18 Dec 2026
+
+Implemented locally in `src/`: FastAPI app, base route, customer-import upload route, Base/Business/CustomerImport controllers, settings, ResponseSignal, chunked file writing, safe unique filenames, and business-folder storage. Tests: 4 passed, 1 warning. No database/auth/tenant-isolation implementation yet. Summary PDF: `docs/book/episodes-01-07-summary.pdf` (6 pages).

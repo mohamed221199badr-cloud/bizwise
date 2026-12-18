@@ -1,0 +1,4 @@
+.env
+__pycache__/
+assets/files/*
+!assets/files/.gitkeep

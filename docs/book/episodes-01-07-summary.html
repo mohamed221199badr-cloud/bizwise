@@ -1,0 +1,130 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملخص الحلقات ١ إلى ٧ وتطبيقها</title>
+<style>
+@page{size:A4;margin:17mm 15mm 18mm;@bottom-left{content:"BIZWISE · Episodes 01–07";font:8pt 'DejaVu Sans';color:#607d8b}@bottom-right{content:counter(page) " / " counter(pages);font:8pt 'DejaVu Sans';color:#607d8b}}
+body{font-family:'Noto Sans Arabic','DejaVu Sans',sans-serif;color:#17242b;font-size:11pt;line-height:1.75;margin:0}
+.cover{height:245mm;background:linear-gradient(145deg,#063f3a,#0b6b5d 58%,#12a594);color:#fff;border-radius:8mm;padding:22mm 18mm;page-break-after:always}
+.kicker{direction:ltr;text-align:right;letter-spacing:2px;color:#b9f3e7;font-weight:bold}.cover h1{color:#fff;font-size:32pt;line-height:1.35;margin:18mm 0 5mm}.cover p{font-size:15pt;color:#e5fff9}.meta{margin-top:20mm;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);border-radius:5mm;padding:7mm}
+h1{color:#075e52;font-size:23pt}h2{color:#075e52;font-size:16pt;border-bottom:2.5px solid #8fd8ca;padding-bottom:1.5mm;margin:8mm 0 3mm;break-after:avoid}h3{color:#0b6b5d;margin:6mm 0 2mm}
+.card{border:1.5px solid #b9ddd5;background:#f2fbf8;border-radius:4mm;padding:5mm 6mm;margin:4mm 0;break-inside:avoid}.amber{border-color:#f2cf9b;background:#fff8ec}.red{border-color:#efb3ad;background:#fff3f2}
+code,.ltr{direction:ltr;text-align:left;font-family:'DejaVu Sans Mono',monospace}.block{direction:ltr;text-align:left;background:#102a27;color:#e5fff9;border-radius:4mm;padding:5mm 6mm;line-height:1.55;font-family:'DejaVu Sans Mono',monospace;font-size:9.5pt;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:9.5pt;line-height:1.55;margin:4mm 0}th,td{border:1px solid #b9c9c5;padding:2.5mm;vertical-align:top;overflow-wrap:anywhere}th{background:#075e52;color:#fff}tr{break-inside:avoid}
+.stop{border:2px dashed #0b9b83;border-radius:4mm;padding:5mm 6mm;margin:5mm 0}.page{page-break-before:always}.small{font-size:9.5pt;color:#607d8b}
+</style></head><body>
+<section class="cover"><div class="kicker">BIZWISE · LEARNING CHAPTER</div><h1>من الحلقة الأولى<br>إلى الحلقة السابعة</h1><p>نفس ترتيب الكورس ومصطلحاته، مطبقة على رفع ملف عملاء شركة صغيرة.</p><div class="meta">الحالة: تنفيذ محلي أولي<br>قاعدة البيانات: لم تبدأ بعد<br>الاختبارات: أربعة ناجحة<br>التاريخ: ١٨ ديسمبر ٢٠٢٦</div></section>
+
+<h1>خريطة الرحلة</h1>
+<table><colgroup><col style="width:14%"><col style="width:28%"><col style="width:58%"></colgroup>
+<tr><th>الحلقة</th><th>عنوانها</th><th>معناها عندنا</th></tr>
+<tr><td>٠١</td><td class="ltr">About the Course</td><td>ليه بنبني، وإيه المشكلة قبل الأدوات؟</td></tr>
+<tr><td>٠٢</td><td class="ltr">What will we build?</td><td>رسم المنتج والرحلة قبل الكود.</td></tr>
+<tr><td>٠٣</td><td class="ltr">Setup your basic tools</td><td>بيئة تشغيل ومتطلبات واضحة وقابلة للتكرار.</td></tr>
+<tr><td>٠٤</td><td class="ltr">Project Architecture</td><td>تقسيم المسؤوليات قبل نمو المشروع.</td></tr>
+<tr><td>٠٥</td><td class="ltr">Welcome to FastAPI</td><td>أول تطبيق ونقطة ترحيب ترجع اسم التطبيق وإصداره.</td></tr>
+<tr><td>٠٦</td><td class="ltr">Nested Routes + Env Values</td><td>مسارات منظمة وإعدادات خارج منطق الميزة.</td></tr>
+<tr><td>٠٧</td><td class="ltr">Uploading a File</td><td>تحقق، اسم آمن وفريد، كتابة على دفعات، ورد بإشارة ثابتة.</td></tr>
+</table>
+<div class="card"><b>القاعدة التي تجمع الحلقات:</b> لا تبدأ بالأداة. ابدأ بالمشكلة، ثم ارسم الرحلة، ثم قسم المسؤوليات، ثم نفذ أصغر ميزة كاملة يمكن اختبارها.</div>
+
+<h2>الحلقتان ١ و٢: لماذا وماذا؟</h2>
+<p>أول قرار ليس اختيار مكتبة، بل فهم المستخدم والمشكلة والنتيجة. عندنا الشركة الصغيرة لا تملك بيانات منظمة، وأول نتيجة مفيدة هي استقبال ملف العملاء وحفظه بأمان تمهيدًا لمعاينته وتنظيفه واعتماده.</p>
+<div class="block">Business uploads customer file
+-> validate
+-> save safely
+-> return file_id
+-> preview and review later</div>
+<div class="stop"><b>قف وتأكد:</b> لو بدأنا بقاعدة البيانات قبل رسم رحلة الملف، ما القرارات التي كنا سنخمنها بدل أن نكتشفها من الرحلة؟</div>
+
+<h2>الحلقة ٣: تجهيز الأدوات</h2>
+<p>الهدف أن يعمل المشروع بنفس الطريقة عند إعادة تشغيله، وأن تكون المتطلبات مكتوبة لا محفوظة في الذاكرة.</p>
+<div class="block">src/requirements.txt
+src/.env.example
+src/.gitignore
+.venv/</div>
+<p>ملف المثال يوضح أسماء الإعدادات من غير أسرار حقيقية. البيئة الافتراضية تعزل مكتبات المشروع عن بقية الجهاز.</p>
+
+<h2>الحلقة ٤: المعمارية</h2>
+<div class="block">src/
+  main.py
+  routes/
+    base.py
+    customer_import.py
+  controllers/
+    BaseController.py
+    BusinessController.py
+    CustomerImportController.py
+  helpers/
+    config.py
+  models/
+    enums/
+      ResponseEnums.py
+  assets/files/</div>
+<table><colgroup><col style="width:28%"><col style="width:72%"></colgroup>
+<tr><th>الطبقة</th><th>مسؤوليتها</th></tr>
+<tr><td class="ltr">routes</td><td>الباب الخارجي: استقبال الطلب وإرجاع الرد.</td></tr>
+<tr><td class="ltr">controllers</td><td>عقل الميزة: قواعد العمل والقرارات.</td></tr>
+<tr><td class="ltr">helpers</td><td>الإعدادات والأدوات المشتركة.</td></tr>
+<tr><td class="ltr">models</td><td>النماذج والإشارات الثابتة، وقاعدة البيانات لاحقًا.</td></tr>
+<tr><td class="ltr">assets/files</td><td>مكان حفظ الملفات الأصلية محليًا في هذه المرحلة.</td></tr>
+</table>
+<p>الفصل يجعل منطق الملف قابلًا للاختبار وحده، ويمنع نقطة الاستقبال من التحول إلى مكان لكل شيء.</p>
+
+<h2>الحلقة ٥: أول تطبيق</h2>
+<div class="block">GET /api/v1/
+-> {"app_name": "BIZWISE", "app_version": "0.1"}</div>
+<p>نقطة الترحيب صغيرة، لكنها تثبت أن التطبيق يعمل، وأن المسارات مجمعة، وأن الإعدادات تصل إلى نقطة الاستقبال.</p>
+
+<h2>الحلقة ٦: المسارات والإعدادات</h2>
+<div class="block">APIRouter(prefix="/api/v1")
+APIRouter(prefix="/api/v1/customer-import")
+Settings = Depends(get_settings)</div>
+<p>المسار يقول أين تعيش الميزة، والإعدادات تقول حدود التشغيل. تغيير أقصى حجم أو الأنواع المسموحة لا يجب أن يعني تعديل منطق الرفع نفسه.</p>
+<table><colgroup><col style="width:38%"><col style="width:62%"></colgroup>
+<tr><th>الإعداد</th><th>معناه</th></tr>
+<tr><td class="ltr">FILE_ALLOWED_TYPES</td><td>أنواع ملفات العملاء المسموحة.</td></tr>
+<tr><td class="ltr">FILE_MAX_SIZE</td><td>أقصى حجم بالميجابايت.</td></tr>
+<tr><td class="ltr">FILE_DEFAULT_CHUNK_SIZE</td><td>حجم كل دفعة أثناء الكتابة.</td></tr>
+<tr><td class="ltr">FILES_DIR</td><td>مكان الحفظ، ويمكن تغييره في الاختبارات.</td></tr>
+</table>
+
+<h2>الحلقة ٧: رفع الملف</h2>
+<div class="block">POST /api/v1/customer-import/upload/{business_id}</div>
+<ol>
+<li>استقبال معرف الشركة والملف.</li>
+<li>التحقق من النوع المعلن والحجم.</li>
+<li>تنظيف اسم الملف وإضافة مفتاح عشوائي.</li>
+<li>الحفظ داخل مجلد الشركة.</li>
+<li>الكتابة على دفعات بدل تحميل الملف كله في الذاكرة.</li>
+<li>إرجاع إشارة نجاح ومعرف الملف فقط.</li>
+</ol>
+<div class="block">validate_uploaded_file
+generate_unique_filepath
+get_business_path
+ResponseSignal.FILE_UPLOAD_SUCCESS
+file_id</div>
+<div class="card amber"><b>فرق مقصود عن الكورس:</b> لا ننشئ شركة تلقائيًا من أي معرف يصلنا، ونرفض معرفًا يحاول الخروج من مجلد الحفظ. الملكية والصلاحيات ستأتي في مرحلتها، لكن باب الخروج من المجلد مغلق من الآن.</div>
+<table><colgroup><col style="width:34%"><col style="width:66%"></colgroup>
+<tr><th>في الكورس</th><th>عندنا</th></tr>
+<tr><td class="ltr">project_id</td><td class="ltr">business_id</td></tr>
+<tr><td class="ltr">DataController</td><td class="ltr">CustomerImportController</td></tr>
+<tr><td class="ltr">ProjectController</td><td class="ltr">BusinessController</td></tr>
+<tr><td class="ltr">routes/data.py</td><td class="ltr">routes/customer_import.py</td></tr>
+<tr><td class="ltr">Asset later</td><td class="ltr">SourceFile / ImportBatch later</td></tr>
+</table>
+
+<h2>ما تم تنفيذه واختباره</h2>
+<ul>
+<li>هيكل المعمارية بنفس أسماء الطبقات.</li>
+<li>نقطة ترحيب ترجع الاسم والإصدار.</li>
+<li>إعدادات خارجية مع قيم افتراضية آمنة للتجربة المحلية.</li>
+<li>رفع ملف عملاء والتحقق من نوعه وحجمه.</li>
+<li>اسم منظف وفريد وحفظ داخل مجلد الشركة.</li>
+<li>كتابة على دفعات ورد بإشارة ثابتة ومعرف فقط.</li>
+</ul>
+<div class="block">4 passed, 1 warning</div>
+<p>الاختبارات غطت الترحيب، ونجاح رفع ملف، ورفض نوع غير مسموح، ورفض محاولة الخروج من مجلد الحفظ.</p>
+
+<h2>ما لم يبن بعد</h2>
+<div class="card red"><p>لا توجد قاعدة بيانات، ولا حسابات، ولا تحقق من عضوية المستخدم، ولا معاينة للأعمدة، ولا تنظيف للصفوف، ولا كشف تكرار، ولا فحص لبصمة محتوى الملف. هذه مراحل لاحقة، ولا يجب أن يوحي نجاح الرفع بأنها موجودة.</p></div>
+<div class="stop"><b>سؤال الحلقة:</b> لو نجحت كتابة الملف ثم فشل تسجيله لاحقًا في قاعدة البيانات، ما المشكلة التي ستظهر، وأين يجب أن يعيش حلها: نقطة الاستقبال أم وحدة التحكم أم طبقة قاعدة البيانات؟</div>
+<p class="small">هذا الملخص مبني على عناوين قائمة التشغيل وعلى كود الكورس حتى مرحلة رفع الملف، ومطبق بمنهج ومصطلحات فقط من غير نسخ كود المشروع التعليمي داخل مشروعنا.</p>
+</body></html>

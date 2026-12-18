@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tenant Isolation — BIZWISE Decision Chapter</title>
+<style>
+@page{size:A4;margin:17mm 15mm 18mm;@bottom-left{content:"BIZWISE (working name) · ADR-0006 · Proposed";font:8pt 'DejaVu Sans';color:#607d8b}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt 'DejaVu Sans';color:#607d8b}}
+*{box-sizing:border-box} body{font-family:'DejaVu Sans',Arial,sans-serif;color:#17242b;font-size:10.5pt;line-height:1.58;margin:0}
+.cover{height:245mm;background:linear-gradient(145deg,#063f3a,#0b6b5d 58%,#12a594);color:white;border-radius:8mm;padding:22mm 18mm;page-break-after:always;position:relative;overflow:hidden}
+.cover:after{content:"";position:absolute;width:150mm;height:150mm;border:28mm solid rgba(255,255,255,.08);border-radius:50%;right:-70mm;bottom:-75mm}
+.kicker{letter-spacing:3px;text-transform:uppercase;font-size:10pt;color:#b9f3e7;font-weight:bold}
+.cover h1{font-size:35pt;line-height:1.12;margin:18mm 0 6mm}.cover .subtitle{font-size:15pt;line-height:1.5;color:#e5fff9;max-width:135mm}
+.cover .meta{margin-top:24mm;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);border-radius:5mm;padding:7mm;width:128mm}
+.cover .rule{font-size:13pt;font-weight:bold;margin-top:14mm;color:#fff3bf}
+h1.chapter{font-size:23pt;color:#075e52;margin:0 0 4mm;line-height:1.2} h2{font-size:15pt;color:#075e52;border-bottom:2.5px solid #8fd8ca;padding-bottom:1.5mm;margin:6mm 0 2.5mm;break-after:avoid}
+h3{font-size:12pt;color:#0b6b5d;margin:6mm 0 2mm;break-after:avoid} p{margin:2.5mm 0} ul,ol{margin:2mm 0 4mm;padding-left:7mm} li{margin:1.2mm 0}
+.lead{font-size:12pt;color:#37474f}.small{font-size:9pt;color:#607d8b}.page{page-break-before:always}.avoid{break-inside:avoid}
+.card{border:1.5px solid #b9ddd5;background:#f2fbf8;border-radius:4mm;padding:5mm 6mm;margin:4mm 0;break-inside:avoid}
+.card.blue{border-color:#b3d4ea;background:#f2f8fd}.card.amber{border-color:#f2cf9b;background:#fff8ec}.card.red{border-color:#efb3ad;background:#fff3f2}
+.card-title{font-weight:bold;color:#075e52;text-transform:uppercase;letter-spacing:1px;font-size:9pt;margin-bottom:2mm}
+.callout{border-left:6px solid #0b9b83;background:#e9f8f3;padding:4mm 5mm;margin:4mm 0;break-inside:avoid}
+.warn{border-left:6px solid #e67e22;background:#fdf2e9;padding:4mm 5mm;margin:4mm 0;break-inside:avoid}
+.stop{border:2px dashed #0b9b83;border-radius:4mm;padding:5mm 6mm;margin:5mm 0;background:#fbfffd;break-inside:avoid}.stop b:first-child{color:#075e52}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:4mm 0;font-size:8.25pt;line-height:1.36}
+th,td{border:1px solid #b9c9c5;padding:1.9mm;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
+th{background:#075e52;color:white;text-align:left} tr{break-inside:avoid} .rec{background:#e9f8f3;font-weight:bold}.bad{background:#fff3f2}.mid{background:#fff8ec}.good{background:#e9f8f3}
+code{font-family:'DejaVu Sans Mono',monospace;background:#edf3f2;border-radius:1mm;padding:.4mm 1.2mm;font-size:9pt;overflow-wrap:anywhere}
+.flow{display:flex;align-items:stretch;gap:2mm;margin:5mm 0}.box{flex:1;background:#075e52;color:white;border-radius:3mm;padding:4mm 3mm;text-align:center;font-weight:bold;font-size:9.5pt}.box.light{background:#dff3ee;color:#075e52;border:1.5px solid #8fd8ca}.arrow{align-self:center;color:#0b9b83;font-size:16pt;font-weight:bold}
+.grid{display:flex;gap:4mm}.grid>.card{flex:1}.toc{font-size:12pt;line-height:2}.toc span{color:#0b9b83;font-weight:bold;display:inline-block;width:12mm}
+.badge{display:inline-block;background:#fff3bf;color:#6b4e00;border-radius:20mm;padding:1mm 4mm;font-weight:bold;font-size:9pt}
+.check{font-size:11pt}.answer{background:#f7f9fa;border-radius:4mm;padding:5mm 6mm}
+</style></head><body>
+
+<section class="cover">
+<div class="kicker">BIZWISE · Decision Chapter · ADR-0006</div>
+<h1>Tenant Isolation</h1>
+<div class="subtitle">How do we separate each business’s data so one bug cannot leak another business’s customers?</div>
+<div class="meta"><b>Status:</b> Proposed — awaiting Mohamed’s decision<br><b>Recommendation:</b> Option A<br><b>First slice:</b> Customers only<br><b>Date:</b> 18 December 2026</div>
+<div class="rule">No business data is read or written without a verified business context.</div>
+</section>
+
+<h1 class="chapter">Contents</h1>
+<div class="toc">
+<div><span>1</span> The leak we must prevent</div>
+<div><span>2</span> The mental model: identity, membership, role, tenant context</div>
+<div><span>3</span> Requirements and attack paths</div>
+<div><span>4</span> Option A in depth: shared schema + checks + Row-Level Security</div>
+<div><span>5</span> Options B, C, and D</div>
+<div><span>6</span> Comprehensive comparison tables</div>
+<div><span>7</span> Failure modes: what breaks, and which wall stops it</div>
+<div><span>8</span> What choosing A commits us to</div>
+<div><span>9</span> Future path: when to change the decision</div>
+<div><span>10</span> Recommendation, interview answer, and exercises</div>
+</div>
+<div class="card amber"><div class="card-title">How to read this chapter</div>
+<p>This is a decision chapter, not an implementation report. Nothing here is built yet. <b>Accepted</b> means Mohamed approved it. <b>Proposed</b> means it is a recommendation awaiting his decision. Tenant isolation is still <span class="badge">Proposed</span>.</p></div>
+<div class="callout"><b>Decision in one sentence:</b> use one shared database and schema, put a business ID on every business-owned record, verify membership and permissions in the application, enforce the boundary again with PostgreSQL Row-Level Security, and prevent cross-business relationships with database constraints.</div>
+
+<h2>1. The leak we must prevent</h2>
+<p class="lead">Restaurant A and Restaurant B both use the platform. Each uploads its customer list.</p>
+<p>An employee from Restaurant A searches for customers. Because of a bug, or because the employee changes a customer ID in the request, the system returns a customer from Restaurant B.</p>
+<p>That is not a small bug. It is a data leak and a loss of trust. Our first promise to a small business is: “Give us your messy data and we will organize it safely.” One visible leak can end that promise.</p>
+<div class="grid">
+<div class="card red"><div class="card-title">What the user sees</div><p>Another business’s customer name, phone number, notes, import file, or export.</p></div>
+<div class="card red"><div class="card-title">What the business feels</div><p>“If they cannot separate my customers from another shop’s customers, I cannot trust them with my business.”</p></div>
+<div class="card red"><div class="card-title">What engineering must prove</div><p>Every read, write, import, export, job, report, and future AI tool stays inside one verified business boundary.</p></div>
+</div>
+<div class="stop"><b>Stop and check.</b> Why is hiding another business’s customers on the screen not enough?<br><span class="small">Because an attacker or bug can call the API directly, guess an ID, run an export, or trigger a background job. Security must live on the server and in the database, not only in the interface.</span></div>
+
+<h2>2. The mental model</h2>
+<p>Tenant isolation becomes clear when we separate four ideas that are often mixed together.</p>
+<div class="flow"><div class="box">Identity<br><small>Who is this person?</small></div><div class="arrow">→</div><div class="box">Membership<br><small>Which businesses may they enter?</small></div><div class="arrow">→</div><div class="box">Role<br><small>What may they do there?</small></div><div class="arrow">→</div><div class="box">Tenant context<br><small>Which business is active now?</small></div></div>
+<table><colgroup><col style="width:22%"><col style="width:39%"><col style="width:39%"></colgroup>
+<tr><th>Idea</th><th>Question it answers</th><th>Failure if we mix it up</th></tr>
+<tr><td><b>Identity</b></td><td>Who logged in?</td><td>We know the person, but not which business data they may touch.</td></tr>
+<tr><td><b>Membership</b></td><td>Which businesses can this person enter?</td><td>A user enters a business they do not belong to by sending its ID.</td></tr>
+<tr><td><b>Role</b></td><td>What can they do inside this business?</td><td>An admin in Business A is treated as an admin everywhere.</td></tr>
+<tr><td><b>Tenant context</b></td><td>Which verified business is active for this request or job?</td><td>A pooled database connection or background job keeps the previous business context.</td></tr>
+</table>
+<p>The membership decision is already accepted: one user may belong to many businesses, with a separate role per business. Tenant isolation is the next wall: even after membership is verified, the data layer must not cross the boundary.</p>
+
+<h2 class="page">3. Requirements and attack paths</h2>
+<h3>Requirements</h3>
+<ul>
+<li>Every business-owned record belongs to exactly one business.</li>
+<li>The server verifies membership before access and never trusts a client-supplied business ID alone.</li>
+<li>A missing filter in one query must not automatically leak data.</li>
+<li>Imports, exports, search, background jobs, reports, and future AI tools keep the same boundary.</li>
+<li>Relationships cannot cross businesses.</li>
+<li>The solution stays affordable for small businesses, using free tools and no bank card.</li>
+<li>Migrations, backups, monitoring, and debugging stay manageable for a solo builder.</li>
+</ul>
+<h3>Paths that must be protected</h3>
+<table><colgroup><col style="width:24%"><col style="width:38%"><col style="width:38%"></colgroup>
+<tr><th>Path</th><th>Example failure</th><th>Required protection</th></tr>
+<tr><td>API read</td><td>Change a customer ID and receive another business’s customer.</td><td>Membership check, business-scoped query, Row-Level Security.</td></tr>
+<tr><td>API write</td><td>Update or delete another business’s record by guessing its ID.</td><td>Role check, scoped update, database policy, audit event.</td></tr>
+<tr><td>Import</td><td>Upload rows into the wrong business or merge duplicates across businesses.</td><td>Verified import context, staging tied to one business, duplicate search inside that business only.</td></tr>
+<tr><td>Export/report</td><td>Export includes customers from every business.</td><td>Scoped export query, database policy, export audit, isolation test.</td></tr>
+<tr><td>Background job</td><td>Job has no logged-in user and processes all tenants together.</td><td>Job carries verified business context and processes one boundary at a time.</td></tr>
+<tr><td>Search</td><td>Search index returns another business’s customer.</td><td>Business filter in index/query and authorization before returning results.</td></tr>
+<tr><td>Future AI tool</td><td>AI summarizes data outside the user’s membership.</td><td>Permission-aware tools only; no unrestricted database access.</td></tr>
+</table>
+
+<h2>4. Option A in depth</h2>
+<p class="lead"><b>Shared database and schema + business ID + application checks + Row-Level Security.</b></p>
+<p>All businesses use the same tables. Each customer row carries a business ID. The application verifies identity, membership, and role, then filters by the active business. PostgreSQL Row-Level Security adds a second wall inside the database: even if application code forgets a filter, the database should return only rows allowed for the current business context.</p>
+<div class="flow"><div class="box light">Request</div><div class="arrow">→</div><div class="box light">Verify identity</div><div class="arrow">→</div><div class="box light">Verify membership + role</div><div class="arrow">→</div><div class="box light">Set tenant context</div><div class="arrow">→</div><div class="box">Database policy + scoped query</div></div>
+<h3>Why this is powerful</h3>
+<ul>
+<li><b>Defense in depth:</b> application authorization and database policy protect different failure paths.</li>
+<li><b>One operations path:</b> one database, one schema, one migration path, simpler backup and monitoring.</li>
+<li><b>Low cost:</b> suitable for many small businesses on free or low-cost infrastructure.</li>
+<li><b>Shared model:</b> improvements to customers, imports, and validation apply to every business at once.</li>
+<li><b>Future exit:</b> one large or regulated tenant can later move to dedicated infrastructure without redesigning everyone.</li>
+</ul>
+<h3>What it costs</h3>
+<ul>
+<li>Every business-owned table, index, unique rule, query, import, export, and job must respect the boundary.</li>
+<li>Row-Level Security context must be set per transaction and cleared safely, especially with connection pooling.</li>
+<li>Database roles must not bypass policies accidentally.</li>
+<li>Tests must prove isolation, including ID guessing and background jobs.</li>
+</ul>
+<div class="warn"><b>Honest limit:</b> Row-Level Security is a second wall, not magic. A wrong policy, a privileged database role, leaked connection context, or an unsafe admin script can still break isolation. That is why constraints, audit, and isolation tests are part of the decision.</div>
+<div class="stop"><b>Stop and check.</b> If the application forgets the business filter in a new search endpoint, what should happen under Option A?<br><span class="small">The database policy should still return only the active business’s rows. If it returns more, the policy or tenant context is wrong and the release must fail its isolation tests.</span></div>
+
+<h2 class="page">5. Options B, C, and D</h2>
+<h3>Option B — One schema per business</h3>
+<p>Each business gets its own set of tables inside one database.</p>
+<ul><li><b>Advantages:</b> clearer physical separation; one business’s tables can be inspected separately.</li>
+<li><b>Costs:</b> every migration runs per schema; deployment, backup, monitoring, and schema drift grow with tenant count.</li>
+<li><b>When it wins:</b> a moderate number of larger tenants, stronger separation needs, or meaningfully different schemas.</li>
+<li><b>Failure case:</b> a migration succeeds for 900 businesses and fails for 100, leaving multiple schema versions in production.</li></ul>
+<h3>Option C — One database per business</h3>
+<p>Each business has a completely separate database.</p>
+<ul><li><b>Advantages:</b> strongest isolation, separate backup/restore, easier dedicated infrastructure for one large customer.</li>
+<li><b>Costs:</b> connections, migrations, monitoring, backups, and upgrades multiply with every business.</li>
+<li><b>When it wins:</b> regulated industries, enterprise tenants, strict data residency, or customers paying for dedicated infrastructure.</li>
+<li><b>Failure case:</b> we spend our time operating hundreds of databases instead of building the Data Foundation.</li></ul>
+<h3>Option D — Shared schema + application checks only</h3>
+<p>Option A without Row-Level Security. The application is the only wall.</p>
+<ul><li><b>Advantages:</b> simplest to start and easiest to debug.</li>
+<li><b>Costs:</b> one missed filter, unsafe import path, or context-free job can leak data.</li>
+<li><b>When it wins:</b> a prototype or internal tool where tenant isolation is not yet a real security requirement.</li>
+<li><b>Failure case:</b> a new search endpoint forgets the business filter, passes single-tenant testing, then leaks in production.</li></ul>
+
+<h2>6. Comprehensive comparison</h2>
+<h3>Table 1 — Security and data behavior</h3>
+<table><colgroup><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+<tr><th>Criterion</th><th>A. Shared + RLS</th><th>B. Schema / business</th><th>C. Database / business</th><th>D. App checks only</th></tr>
+<tr><td>Isolation strength</td><td class="good">Strong: two walls</td><td class="good">Strong</td><td class="good">Strongest</td><td class="bad">Weak: one bug can leak</td></tr>
+<tr><td>Missing query filter</td><td class="good">Database should block</td><td class="mid">Depends on schema routing</td><td class="good">Wrong database must be selected first</td><td class="bad">Likely leak</td></tr>
+<tr><td>Cross-business relationships</td><td>Prevent with composite constraints</td><td>Mostly prevented by schema</td><td>Prevented by database boundary</td><td>Application must catch every case</td></tr>
+<tr><td>Duplicate detection</td><td>Search inside one business only</td><td>Inside schema</td><td>Inside database</td><td>Easy to search too widely</td></tr>
+<tr><td>Export safety</td><td>Scoped query + policy + audit</td><td>Schema-scoped export</td><td>Database-scoped export</td><td>One filter mistake leaks</td></tr>
+<tr><td>Background jobs</td><td>Carry verified context per job</td><td>Route job to schema</td><td>Route job to database</td><td>Context can be forgotten</td></tr>
+<tr><td>Admin/platform reporting</td><td class="good">Easiest, with strict admin controls</td><td class="mid">Harder across schemas</td><td class="bad">Hardest across databases</td><td class="good">Easy but risky</td></tr>
+</table>
+<h3>Table 2 — Cost, operations, and scaling</h3>
+<table><colgroup><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+<tr><th>Criterion</th><th>A. Shared + RLS</th><th>B. Schema / business</th><th>C. Database / business</th><th>D. App checks only</th></tr>
+<tr><td>Cost for many small businesses</td><td class="good">Low</td><td class="mid">Medium</td><td class="bad">High</td><td class="good">Low</td></tr>
+<tr><td>Migration effort</td><td class="good">One path</td><td class="bad">Per schema</td><td class="bad">Per database</td><td class="good">One path</td></tr>
+<tr><td>Backup / restore one tenant</td><td class="mid">Needs tenant-aware procedure</td><td class="mid">Schema-level restore possible</td><td class="good">Cleanest</td><td class="mid">Tenant-aware procedure</td></tr>
+<tr><td>Operational complexity</td><td class="mid">Low–medium</td><td class="bad">High at scale</td><td class="bad">Highest</td><td class="good">Low</td></tr>
+<tr><td>Debugging</td><td class="mid">Policy/context must be inspected</td><td class="mid">Schema routing must be inspected</td><td class="mid">Many databases to inspect</td><td class="good">Simplest</td></tr>
+<tr><td>Best tenant profile</td><td>Many small, shared model</td><td>Fewer, larger tenants</td><td>Regulated / enterprise</td><td>Prototype only</td></tr>
+<tr><td>Fit for our first slice</td><td class="rec">Best balance</td><td>Too much operations</td><td>Too expensive/complex</td><td>Too weak for real data</td></tr>
+</table>
+
+<h2 class="page">7. Failure modes</h2>
+<table><colgroup><col style="width:27%"><col style="width:24%"><col style="width:24%"><col style="width:25%"></colgroup>
+<tr><th>Failure</th><th>What happens</th><th>Wall that should stop it</th><th>Test we must write</th></tr>
+<tr><td>Customer ID guessing</td><td>Business A requests Business B’s customer.</td><td>Membership + scoped query + RLS</td><td>A cannot read/update/delete B by ID.</td></tr>
+<tr><td>Missing business filter</td><td>Search returns all customers.</td><td>RLS policy</td><td>Search as A returns only A rows.</td></tr>
+<tr><td>Wrong import context</td><td>Rows enter another business.</td><td>Verified batch context + staging boundary</td><td>Import for A creates no B records.</td></tr>
+<tr><td>Duplicate search too wide</td><td>Same phone in B blocks or merges A’s customer.</td><td>Per-business unique/duplicate scope</td><td>Same phone may exist in A and B; duplicate candidate only inside one.</td></tr>
+<tr><td>Connection context leak</td><td>Previous request’s business remains active.</td><td>Per-transaction context + pool reset</td><td>Sequential A/B requests never cross.</td></tr>
+<tr><td>Background job without context</td><td>Job processes every tenant together.</td><td>Job payload carries verified business; policy enforced</td><td>Job for A touches only A.</td></tr>
+<tr><td>Privileged DB role bypass</td><td>Policies exist but do not apply.</td><td>Least-privilege app role; policy tests</td><td>App role cannot bypass RLS.</td></tr>
+<tr><td>Cross-business relationship</td><td>Record in A references customer in B.</td><td>Composite foreign keys/constraints</td><td>Database rejects cross-business link.</td></tr>
+</table>
+
+<h2>8. What choosing A commits us to</h2>
+<div class="grid">
+<div class="card"><div class="card-title">Schema rules</div><ul><li>Business ID on every business-owned table.</li><li>Indexes begin with business scope where queries are tenant-scoped.</li><li>Unique rules are per business when identity is per business.</li><li>Composite constraints prevent cross-business links.</li></ul></div>
+<div class="card"><div class="card-title">Request rules</div><ul><li>Verify identity, membership, and role on the server.</li><li>Derive tenant context from verified membership.</li><li>Set database context per transaction.</li><li>Never trust a client business ID alone.</li></ul></div>
+</div>
+<div class="grid">
+<div class="card blue"><div class="card-title">Import and job rules</div><ul><li>Import batch belongs to one business.</li><li>Staging and duplicate search stay inside that business.</li><li>Jobs carry verified context.</li><li>Exports are scoped and audited.</li></ul></div>
+<div class="card blue"><div class="card-title">Release blockers</div><ul><li>Cross-business read/write tests.</li><li>ID-guessing tests.</li><li>Import/export isolation tests.</li><li>Connection-pool context tests.</li><li>Background-job isolation tests.</li></ul></div>
+</div>
+<div class="callout"><b>Engineering principle:</b> make the safe path the normal path. Developers should receive a verified business context from the platform layer instead of remembering to invent tenant filters in every feature.</div>
+
+<h2>9. Future path: when to change</h2>
+<p>Choosing A now does not trap us forever. It gives us a correct shared foundation and a future exit for exceptional tenants.</p>
+<table><colgroup><col style="width:34%"><col style="width:33%"><col style="width:33%"></colgroup>
+<tr><th>Trigger</th><th>Possible move</th><th>Why</th></tr>
+<tr><td>One tenant becomes very large</td><td>Move that tenant toward dedicated database</td><td>Performance, backup, or operational isolation for that tenant only.</td></tr>
+<tr><td>Regulation or data residency requires separation</td><td>Dedicated schema/database for affected tenants</td><td>Legal requirement beats shared-model economy.</td></tr>
+<tr><td>Tenant schemas diverge strongly</td><td>Schema-per-tenant for that segment</td><td>Shared model no longer represents reality.</td></tr>
+<tr><td>Many tenants, same model</td><td>Stay with A and scale carefully</td><td>Shared schema remains cheapest and simplest to evolve.</td></tr>
+</table>
+<p>The important point is timing: pay dedicated-infrastructure cost when a real tenant requirement appears, not before the first customer slice exists.</p>
+
+<h2 class="page">10. Recommendation and exercises</h2>
+<div class="card"><div class="card-title">Recommendation</div>
+<p><b>Choose Option A:</b> shared database/schema, business ID on business-owned records, application membership and permission checks, PostgreSQL Row-Level Security, composite constraints, audit, and tenant-isolation tests as release blockers.</p>
+<p>It is the smallest design that is still correct for many small businesses, and it protects the platform at more than one boundary.</p></div>
+<h3>Interview question</h3>
+<p><i>“Why not give every tenant its own database?”</i></p>
+<div class="answer"><b>Model answer:</b> Database-per-tenant gives stronger isolation, but it multiplies migration, backup, connection, monitoring, and operational cost. For many small businesses with a shared model, shared schema with tenant IDs, application authorization, Row-Level Security, composite constraints, and isolation tests gives the better balance. We can move a large or regulated tenant to dedicated infrastructure later if a real requirement appears.</div>
+<h3>Check your understanding</h3>
+<ol>
+<li>An employee of Business A changes a customer ID to a customer of Business B. Which walls should stop this, and what does each wall check?</li>
+<li>Why is “the screen only shows my business’s customers” not a security design?</li>
+<li>A background import job runs without a logged-in user. Where does its business context come from, and what must it never do?</li>
+<li>The same phone number exists in Business A and Business B. Is that automatically a duplicate? Why?</li>
+<li>When would you move one tenant from Option A to Option C?</li>
+</ol>
+<div class="stop"><b>Decision worksheet.</b> Before choosing, answer in your own words: Which option protects small businesses without making operations too expensive? Which failure worries you most? What evidence would make you change the decision later?</div>
+<p class="small">This chapter records a recommendation only. ADR-0006 remains Proposed until Mohamed decides. Nothing in this chapter is implemented yet.</p>
+</body></html>
