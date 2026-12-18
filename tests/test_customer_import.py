@@ -33,7 +33,7 @@ def test_welcome(client):
     test_client, _ = client
     response = test_client.get("/api/v1/")
     assert response.status_code == 200
-    assert response.json() == {"app_name": "BIZWISE", "app_version": "0.1"}
+    assert response.json() == {"signal": "app_welcome", "app_name": "BIZWISE", "app_version": "0.1"}
 
 
 def test_upload_csv_success(client):
@@ -44,7 +44,7 @@ def test_upload_csv_success(client):
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["signal"] == "customer_file_received"
+    assert body["signal"] == "file_upload_success"
     assert body["file_id"].endswith("_customers.csv")
     assert (files_dir / "business-1" / body["file_id"]).exists()
 
@@ -56,7 +56,7 @@ def test_upload_rejects_unsupported_type(client):
         files={"file": ("notes.txt", b"hello", "text/plain")},
     )
     assert response.status_code == 400
-    assert response.json() == {"signal": "customer_file_type_rejected"}
+    assert response.json() == {"signal": "file_type_not_supported"}
 
 
 def test_upload_rejects_path_traversal_business_id(client):
@@ -66,3 +66,10 @@ def test_upload_rejects_path_traversal_business_id(client):
         files={"file": ("customers.csv", b"name\nAhmed\n", "text/csv")},
     )
     assert response.status_code in {400, 404}
+
+
+def test_unknown_route_uses_response_signal(client):
+    test_client, _ = client
+    response = test_client.get("/api/v1/does-not-exist")
+    assert response.status_code == 404
+    assert response.json() == {"signal": "route_not_found"}

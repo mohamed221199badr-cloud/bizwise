@@ -3,7 +3,7 @@ import re
 
 from fastapi import UploadFile
 
-from models import IntakeSignal
+from models import ResponseSignal
 
 from .storage_base import StorageBase
 from .business_workspace import BusinessWorkspace
@@ -16,12 +16,12 @@ class CustomerFileIntake(StorageBase):
 
     def check_customer_file(self, file: UploadFile):
         if file.content_type not in self.app_settings.CUSTOMER_FILE_TYPES:
-            return False, IntakeSignal.TYPE_REJECTED.value
+            return False, ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
 
         if file.size is not None and file.size > self.app_settings.CUSTOMER_FILE_MAX_MB * self.size_scale:
-            return False, IntakeSignal.TOO_LARGE.value
+            return False, ResponseSignal.FILE_SIZE_EXCEEDED.value
 
-        return True, IntakeSignal.FILE_ACCEPTED.value
+        return True, ResponseSignal.FILE_VALIDATED.value
 
     def reserve_storage_path(self, orig_file_name: str, business_id: str):
         business_path = BusinessWorkspace().workspace_path(business_id=business_id)

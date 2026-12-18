@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     FILES_DIR: str = "assets/files"
     DATABASE_URL: str = "postgresql+psycopg://bizwise:bizwise@localhost:5432/bizwise"
 
+    JWT_SECRET_KEY: str = "dev-only-change-me-in-env"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    GOOGLE_CLIENT_ID: str = ""
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

@@ -67,3 +67,8 @@ M1 implemented locally 2026-12-18: PostgreSQL DATABASE_URL setting, SQLAlchemy B
 ## M1 update — 18 December 2026
 
 M1 database foundation implemented: PostgreSQL `DATABASE_URL`, SQLAlchemy Base/engine/session, Alembic setup, `/api/v1/health/database`, Docker Compose PostgreSQL, illustrated Chapter 1 book PDF. Full tests: 6 passed, 1 warning. Live PostgreSQL not verified on build machine; health/session path verified with SQLite test override. Next decision: M2 identity/business profile.
+
+
+## M2 update — 18 December 2026
+
+M2 implemented locally: auth register/login/me, optional Google login, businesses create/list/get/update with membership+role checks, Alembic migration 9a1187fa12ee. Tests: 10 passed, 1 warning. ResponseSignal method applied project-wide. Not committed/pushed; live PostgreSQL still unverified.

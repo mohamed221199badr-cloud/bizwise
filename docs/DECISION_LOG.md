@@ -29,3 +29,5 @@ Mohamed simplified the immediate start: begin with one data-acquisition path, di
 ## 2026-12-18 — Product foundation baseline
 
 BIZWISE is two-sided. First prototype is one restaurant with owner and customer paths. Manual user input is the first data-acquisition implementation. Modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security are the current baseline.
+
+- 18 Dec 2026: M2 identity/business profile implemented locally — email+password+JWT, Argon2id, optional Google ID-token login (disabled until GOOGLE_CLIENT_ID), User/Business/Membership with per-business roles, ResponseSignal everywhere. See ADR-0011. Not committed/pushed.

@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from controllers.customer_file_intake import CustomerFileIntake
 from helpers.config import Settings, get_settings
-from models import IntakeSignal
+from models import ResponseSignal
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -39,7 +39,7 @@ async def upload_customer_file(
     except ValueError:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={"signal": IntakeSignal.BUSINESS_ID_NOT_VALID.value},
+            content={"signal": ResponseSignal.BUSINESS_ID_NOT_VALID.value},
         )
 
     try:
@@ -50,12 +50,12 @@ async def upload_customer_file(
         logger.error("Error while uploading file: %s", exc)
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={"signal": IntakeSignal.RECEIVE_FAILED.value},
+            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
         )
 
     return JSONResponse(
         content={
-            "signal": IntakeSignal.RECEIVED.value,
+            "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
             "file_id": file_id,
         }
     )

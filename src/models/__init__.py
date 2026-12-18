@@ -1,3 +1,3 @@
-from .enums import IntakeSignal
+from .enums import ResponseSignal
 
-__all__ = ["IntakeSignal"]
+__all__ = ["ResponseSignal"]

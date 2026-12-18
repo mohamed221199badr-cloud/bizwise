@@ -2,6 +2,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 from db.session import Base
+from modules import identity  # noqa: F401  (register M2 tables)
 from helpers.config import get_settings
 
 config = context.config

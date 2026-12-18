@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 2 · M2 Identity and Business Profile · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.55;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.88),rgba(3,35,32,.25) 48%,rgba(3,35,32,.72))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.cover p{color:#e7f5ef}.cover .small{color:#cfe8dc}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}.illustration{width:100%;border-radius:14px;border:1px solid #d7e6df;margin:10px 0}.caption{text-align:center;color:#557;font-size:9pt;margin-top:-4px}
+.kicker{color:#0b6e4f;font-weight:700;letter-spacing:2px}.cover h1{font-size:34pt;line-height:1.1;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:28px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9.5pt;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.small{color:#555}.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-02-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 2</span><h1>Who Are You?<br>Which Shop Is Yours?</h1><p>M2 Identity and Business Profile: passwords, JWT, Google, memberships, and roles.</p><p class="small">Working name · Implemented locally 18 December 2026 · Tests: 10 passed, 1 warning · Live PostgreSQL verification still owed</p></div></section>
+<h2>1. The situation</h2><p>Ahmed creates a restaurant. Tomorrow Sara sends a request claiming she owns it. Before the server checks any role, it must answer a simpler question: who is asking?</p><div class="card"><b>Problem:</b> prove identity, then prove permission inside one specific business, without ever trusting identity or roles sent by the client.</div>
+<h2>2. Three guards</h2><div class="flow"><span>Password / Google</span><span>→ JWT badge</span><span>→ Membership</span><span>→ Role check</span></div>
+<p><b>JWT proves who you are. Membership proves what you may do in this business.</b></p>
+<h2>3. The entities</h2>
+<h3>User — who you are</h3><p>Email, display name, Argon2id password hash, optional Google subject ID. One identity for the whole platform.</p>
+<h3>Business — the shop</h3><p>Name, unique slug, description, status. The business is the data-ownership boundary.</p>
+<h3>Membership — your key to one shop</h3><p>Links one user to one business with one role: owner, admin, or member. Ahmed can own his restaurant and be only a member in Sara's shop, because the role lives on the membership, not on the user.</p>
+<h2>4. Decisions: why, and when alternatives win</h2>
+<table><tr><th>Decision</th><th>Why now</th><th>When alternative wins</th></tr>
+<tr><td>Email + password</td><td>Free, works for every client, teaches real authentication.</td><td>Phone OTP when users lack email and SMS budget exists.</td></tr>
+<tr><td>Argon2id hashing</td><td>Memory-hard; a leaked database reveals hashes, not passwords.</td><td>bcrypt when Argon2 is unavailable in the stack.</td></tr>
+<tr><td>JWT access token</td><td>Signed, expiring badge for web, Android, Telegram clients.</td><td>Server sessions for browser-only apps needing instant revocation.</td></tr>
+<tr><td>Google as an option</td><td>Less password friction; same membership rules after login.</td><td>Google-only when the audience is entirely Google-based.</td></tr>
+<tr><td>Non-member gets not found</td><td>Strangers cannot learn the business exists.</td><td>Forbidden when existence is already public knowledge.</td></tr>
+<tr><td>ResponseSignal everywhere</td><td>Fixed machine-readable signals; clients never parse free text.</td><td>Free text only for human-only internal tools.</td></tr></table>
+<h2>5. The code, piece by piece</h2>
+<h3>Password safe</h3><div class="code">password_hash = hash_password(payload.password)  # Argon2id</div><p>Registration stores only the hash. Login verifies the attempt against it. The plain password is never saved or logged.</p>
+<h3>Signed badge</h3><div class="code">payload = {"sub": user.id, "exp": ..., "type": "access"}</div><p>The JWT contains the user ID and expiry, signed with a server secret. Editing one character breaks the signature.</p>
+<h3>Door guard</h3><div class="code">user = db.get(User, payload["sub"])</div><p><code>get_current_user</code> verifies signature and expiry, then loads the user. It never reads user_id or role from the request body.</p>
+<h3>Shop guard</h3><div class="code">membership = get_membership(db, current_user.id, business_id)</div><p>No membership means business_not_found. Update additionally requires owner or admin; a member receives forbidden.</p>
+<h3>Google door</h3><p>The client sends a Google ID token. Our server verifies it with Google, checks the audience is our GOOGLE_CLIENT_ID and the email is verified, links by Google subject, then issues our own JWT. Disabled until configured: no fake login.</p>
+<h2>6. Failure cases</h2><ul><li>Trusting client-sent user_id: anyone impersonates an owner.</li><li>Storing plain passwords: one leak compromises every account.</li><li>Role stored on the user: Ahmed becomes owner everywhere or nowhere.</li><li>Business created without owner membership: an ownerless shop nobody can manage.</li><li>Returning forbidden to strangers: confirms the business exists.</li></ul>
+<h2>7. Verification</h2><p>Full suite: <b>10 passed, 1 warning</b>. Tests prove the Argon2id hash format, register/login/me, wrong-password rejection, owner creation, non-member isolation, member read, member update forbidden, and Google disabled until configured. Live PostgreSQL migration remains unverified on the build machine.</p>
+<h2>8. Stop and check</h2><ol><li>Why does the role live on membership, not user?</li><li>What breaks if the client sends its own role?</li><li>Why not found instead of forbidden for strangers?</li><li>What does Google verify, and what do we still verify ourselves?</li></ol>
+<h2>Answers</h2><ol><li>One person needs different power in different businesses.</li><li>Anyone could claim owner; permissions must come from the database.</li><li>It hides whether the business exists.</li><li>Google verifies the person; we verify the token audience and email, then apply our membership rules.</li></ol>
+<h2>Interview answer</h2><div class="card">Authentication proves identity with Argon2id and a short-lived signed JWT; authorization is a separate server-side membership and role check per business, so identity never implies permission.</div>
+</body></html>

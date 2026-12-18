@@ -10,7 +10,7 @@ BIZWISE is a two-sided modular business platform. The first prototype is one res
 
 - Local implementation through mini-RAG Episode 7 concepts exists: architecture, controllers, routes, settings, and customer-file upload.
 - Public GitHub repository exists: mohamed221199badr-cloud/bizwise, initial commit aa64037.
-- M1 database foundation exists locally: PostgreSQL settings, SQLAlchemy, Alembic, health endpoint, Docker Compose, tests (6 passed, 1 warning; live PostgreSQL verification still owed). No authentication, restaurant profile, menu, orders, or deployment exists yet.
+- M1 database foundation exists locally: PostgreSQL settings, SQLAlchemy, Alembic, health endpoint, Docker Compose, tests (6 passed, 1 warning; live PostgreSQL verification still owed). M2 identity/business profile exists locally (email+password+JWT, Argon2id, optional Google, User/Business/Membership). No menu, orders, or deployment exists yet.
 - Confirmed baseline: modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security.
 - Industry templates and detailed module boundaries still require explicit decisions where marked Proposed.
 
@@ -58,6 +58,10 @@ For each major decision, teach and document:
 Chat messages should stay short: summary, recommendation, and one decision. Full explanations belong in a PDF per major decision or milestone, with the durable decision recorded in an ADR.
 
 The main conversation language is English to help Mohamed improve his English. Use Arabic with English only when he asks for an explanation or translation, and correct his English gently.
+
+## ResponseSignal method
+
+Every API response in the whole project follows the Episode 7 method Mohamed chose: `JSONResponse(status_code=..., content={"signal": ResponseSignal.<NAME>.value, ...})`. Add new fixed signals to `src/models/enums/ResponseEnums.py`; do not return free-text error messages from routes.
 
 ## Architecture principles
 

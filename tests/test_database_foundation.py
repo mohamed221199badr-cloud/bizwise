@@ -11,7 +11,7 @@ from main import app
 def test_database_health_ok():
     response = TestClient(app).get("/api/v1/health/database")
     assert response.status_code == 200
-    assert response.json() == {"database": "ok"}
+    assert response.json() == {"signal": "database_connection_success"}
 
 def test_default_database_url_is_postgresql(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
