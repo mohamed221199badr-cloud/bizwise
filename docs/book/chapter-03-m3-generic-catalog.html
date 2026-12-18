@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 3 · M3 Generic Catalog · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.55;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.88),rgba(3,35,32,.25) 48%,rgba(3,35,32,.72))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.cover p{color:#e7f5ef}.cover .small{color:#cfe8dc}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}.illustration{width:100%;border-radius:14px;border:1px solid #d7e6df;margin:10px 0}.caption{text-align:center;color:#557;font-size:9pt;margin-top:-4px}
+.kicker{color:#0b6e4f;font-weight:700;letter-spacing:2px}.cover h1{font-size:34pt;line-height:1.1;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:28px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9.5pt;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.small{color:#555}.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-03-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 3</span><h1>One Shelf System<br>for Every Business</h1><p>M3 Generic Catalog: categories, products, attributes, variants, option groups, and server-side pricing.</p><p class="small">Working name · Implemented locally 18 December 2026 · Tests: 14 passed, 1 warning · Not yet committed or pushed</p></div></section>
+<h2>1. The situation</h2><p>Ahmed's restaurant needs a menu. Sara's clothing shop needs shirts with sizes and colors. A pharmacy needs strength and form. A distributor needs pack sizes. If we build four catalogs, we maintain the same logic four times.</p><div class="card"><b>Decision:</b> one generic catalog core plus domain extensions. Restaurants validate first; no restaurant concepts live in the core. There is no menu_items table.</div>
+<h2>2. The shelf system</h2><div class="flow"><span>Business</span><span>→ Category</span><span>→ Product</span><span>→ Variant / Options</span><span>→ Price quote</span></div>
+<p><b>The core knows shelves, products, facts, versions, and choices. It never knows what a burger is.</b></p>
+<h2>3. The entities</h2>
+<h3>Business domain — what this business does</h3><p>A business activates restaurant, clothing, pharmacy, or distribution. Multiple domains are allowed, and activation creates no new tables.</p>
+<h3>Category — the shelf</h3><p>Nested, per business: Grills, Shirts, Pain relief, Beverages. Same table, different data.</p>
+<h3>Product — the sellable idea</h3><p>Name, slug, type, base price in integer minor units, currency, active flag. Burger and shirt are both product rows.</p>
+<h3>Attribute — a descriptive fact</h3><p>Material=Cotton, strength=500mg, brand=Cola. Typed values the server can validate and query, not free JSON.</p>
+<h3>Variant — the version actually sold</h3><p>Red-L shirt with its own SKU and price; 24-pack crate. A variant price overrides the base price only when set.</p>
+<h3>Option group — the customer's decision</h3><p>Size is required, choose exactly one. Sauces, choose at most two. Every option carries a price delta, and the rules live in the database.</p>
+<h2>4. Same design, four industries</h2>
+<table><tr><th>Industry</th><th>Category</th><th>Product</th><th>Variants / options</th></tr>
+<tr><td>Restaurant</td><td>Grills</td><td>Burger</td><td>Size required; sauces max 2</td></tr>
+<tr><td>Clothing</td><td>Shirts</td><td>Classic Shirt</td><td>Red-L variant, SKU, own price</td></tr>
+<tr><td>Pharmacy</td><td>Pain relief</td><td>Paracetamol</td><td>500mg tablets / syrup variants</td></tr>
+<tr><td>Distributor</td><td>Beverages</td><td>Cola crate</td><td>12-pack / 24-pack variants</td></tr></table>
+<h2>5. Decisions: why, and when alternatives win</h2>
+<table><tr><th>Decision</th><th>Why now</th><th>When alternative wins</th></tr>
+<tr><td>Generic core + extensions</td><td>One reusable catalog; industry fields only when needed.</td><td>Separate tables for a single-industry product that will never generalize.</td></tr>
+<tr><td>Typed attributes</td><td>Validated, queryable facts.</td><td>JSON only for genuine tenant customization.</td></tr>
+<tr><td>Variants separate from options</td><td>Variants are stocked versions; options are order-time choices.</td><td>Options only for a pure made-to-order menu.</td></tr>
+<tr><td>Integer minor-unit money</td><td>No floating-point rounding losses.</td><td>Decimal type when fractional minor units are legally required.</td></tr>
+<tr><td>Server-side pricing</td><td>Clients can never forge a price.</td><td>Never client pricing for real money.</td></tr>
+<tr><td>Public catalog, active only</td><td>Customers browse without login; inactive items stay hidden.</td><td>Login-only catalogs for private B2B pricing.</td></tr></table>
+<h2>6. The code, piece by piece</h2>
+<h3>Schemas at the boundary</h3><div class="code">class ProductCreateRequest(BaseModel):
+    name: str
+    slug: str
+    base_price_cents: int = Field(ge=0)
+    currency: str = "EGP"</div><p>Every endpoint has a request schema in its module: identity schemas in modules/schemas.py, catalog schemas in modules/catalog/schemas.py. Invalid requests die before business logic.</p>
+<h3>The cashier</h3><div class="code">price = calculate_price_cents(db, product, variant_id, option_ids)</div><p>One service validates variant ownership, option ownership, required/min/max rules, then computes variant-or-base price plus option deltas. M4 orders will call this cashier and snapshot the result.</p>
+<h3>BaseController inheritance</h3><div class="code">class CatalogController(BaseController): ...</div><p>Settings access, ResponseSignal replies, and random tokens live once in BaseController. Storage, workspace, file intake, and catalog controllers inherit them. Package __init__ files export public names for short imports.</p>
+<h3>The guards</h3><p>Writes require owner/admin membership in that exact business. A stranger receives business_not_found. The public catalog exposes only active categories and products of an active business.</p>
+<h2>7. Failure cases</h2><ul><li>Menu table in the core: every new industry copies catalog logic.</li><li>Free JSON facts: nothing can be validated or queried reliably.</li><li>Client-sent price: anyone buys a burger for one cent.</li><li>Option from another product: forged selections corrupt totals.</li><li>Missing required size: kitchen receives an impossible order.</li><li>Editing today's price rewriting yesterday's order: M4 must snapshot.</li></ul>
+<h2>8. Verification</h2><p>Full suite: <b>14 passed, 1 warning</b>. Tests prove a restaurant burger with required Size options and server price 12000 cents, a clothing shirt with material attribute and Red-L variant price, tenant isolation, BaseController inheritance, and easy package imports. Alembic migration d8a7b38bb80e. Live PostgreSQL remains unverified on the build machine.</p>
+<h2>9. Stop and check</h2><ol><li>Why is there no menu_items table?</li><li>Attribute, variant, option: what does each one mean?</li><li>Why does the server compute the price?</li><li>Where do pharmacy prescription rules belong?</li></ol>
+<h2>Answers</h2><ol><li>The core is generic; restaurants are data, not schema.</li><li>Attribute describes, variant is sold and stocked, option is chosen at order time.</li><li>Client prices can be forged; money math needs one trusted place.</li><li>In a pharmacy domain extension, added only when the need is real.</li></ol>
+<h2>Interview answer</h2><div class="card">We modeled the shared catalog concepts once — categories, products, typed attributes, variants, and rule-based option groups — with integer money and server-side pricing, so new industries become data and small extensions instead of copied modules.</div>
+<h2 class="pagebreak">10. Every file added or updated in M3</h2>
+<table><tr><th>File</th><th>What it does</th><th>Why / what breaks without it</th></tr>
+<tr><td>src/modules/catalog/models.py</td><td>Catalog tables and enums.</td><td>No persistent catalog data.</td></tr>
+<tr><td>src/modules/catalog/schemas.py</td><td>Request validation for every catalog endpoint.</td><td>Invalid data reaches business logic.</td></tr>
+<tr><td>src/modules/catalog/service.py</td><td>Price calculation and CatalogController.</td><td>Pricing logic spreads into routes and future orders.</td></tr>
+<tr><td>src/modules/catalog/__init__.py</td><td>Public catalog imports.</td><td>Long fragile import paths.</td></tr>
+<tr><td>src/routes/catalog.py</td><td>Catalog HTTP endpoints and guards.</td><td>Clients cannot use the catalog.</td></tr>
+<tr><td>src/controllers/base_controller.py</td><td>Shared controller foundation.</td><td>Settings, signals, tokens duplicated everywhere.</td></tr>
+<tr><td>src/controllers/storage_base.py</td><td>Now inherits BaseController; file paths.</td><td>Upload storage loses shared behavior.</td></tr>
+<tr><td>src/controllers/__init__.py</td><td>Exports all controllers.</td><td>Harder imports.</td></tr>
+<tr><td>src/helpers/__init__.py</td><td>Exports Settings and get_settings.</td><td>Harder imports.</td></tr>
+<tr><td>src/modules/__init__.py</td><td>Exports identity, schemas, security.</td><td>Harder imports.</td></tr>
+<tr><td>src/routes/__init__.py</td><td>Exports all route modules.</td><td>Main app wiring gets longer.</td></tr>
+<tr><td>src/main.py</td><td>Registers catalog router.</td><td>Catalog endpoints return not found.</td></tr>
+<tr><td>src/models/enums/ResponseEnums.py</td><td>Catalog response signals.</td><td>Free-text inconsistent replies.</td></tr>
+<tr><td>src/alembic/env.py</td><td>Registers catalog tables for migrations.</td><td>Autogenerate misses catalog tables.</td></tr>
+<tr><td>src/alembic/versions/d8a7b38bb80e…py</td><td>Creates catalog tables in the database.</td><td>Real PostgreSQL has no catalog schema.</td></tr>
+<tr><td>tests/test_m3_generic_catalog.py</td><td>Restaurant, clothing, isolation, inheritance, import tests.</td><td>Regressions become invisible.</td></tr>
+<tr><td>docs/architecture/M3_GENERIC_CATALOG_PROPOSAL.md</td><td>Approved design and alternatives.</td><td>Decision reasoning is lost.</td></tr>
+<tr><td>docs/decisions/ADR-0012…md</td><td>Accepted architecture decision record.</td><td>Future agents may reverse it unknowingly.</td></tr>
+<tr><td>docs/DECISION_LOG.md</td><td>Chronological decision entry.</td><td>History becomes unclear.</td></tr>
+<tr><td>docs/handover/CURRENT_STATE.md</td><td>Current M3 status for handover.</td><td>Next agent starts from stale state.</td></tr>
+<tr><td>AGENTS.md</td><td>Project rules, including this chapter rule.</td><td>Rules depend on chat memory.</td></tr>
+<tr><td>docs/book/chapter-03…html/pdf + cover</td><td>This illustrated chapter and editable source.</td><td>Learning material cannot be updated.</td></tr></table>
+
+<h2>11. Every class added or updated</h2>
+<table><tr><th>Class</th><th>Responsibility</th></tr>
+<tr><td>BaseController</td><td>Settings, signal replies, random tokens for all controllers.</td></tr>
+<tr><td>StorageBase</td><td>File storage paths; now inherits BaseController.</td></tr>
+<tr><td>ProductType / AttributeValueType</td><td>Allowed product and attribute value kinds.</td></tr>
+<tr><td>BusinessDomain</td><td>One activated domain for one business.</td></tr>
+<tr><td>Category / Product</td><td>Shelf and sellable idea.</td></tr>
+<tr><td>Attribute / ProductAttribute</td><td>Typed descriptive fact and its product value.</td></tr>
+<tr><td>Variant / VariantAttributeValue</td><td>Sellable version and defining attribute values.</td></tr>
+<tr><td>OptionGroup / Option</td><td>Customer choice rules and priced choices.</td></tr>
+<tr><td>DomainActivateRequest</td><td>Validates domain key.</td></tr>
+<tr><td>CategoryCreateRequest / ProductCreateRequest</td><td>Validate category and product creation.</td></tr>
+<tr><td>AttributeCreateRequest / ProductAttributeSetRequest</td><td>Validate attribute creation and exactly one typed value.</td></tr>
+<tr><td>VariantCreateRequest</td><td>Validates variant, SKU, price, attribute values.</td></tr>
+<tr><td>OptionCreateRequest / OptionGroupCreateRequest</td><td>Validate options and min/max/required rules.</td></tr>
+<tr><td>PriceQuoteRequest</td><td>Variant and selected option IDs for pricing.</td></tr>
+<tr><td>CatalogSelectionError</td><td>Signals an invalid variant or option selection.</td></tr>
+<tr><td>CatalogController</td><td>Controller facade inheriting BaseController.</td></tr>
+<tr><td>ResponseSignal</td><td>Updated with fixed catalog signals.</td></tr></table>
+
+<h2>12. Every function added or updated</h2>
+<table><tr><th>Function</th><th>What it does</th></tr>
+<tr><td>BaseController.__init__</td><td>Loads shared settings once per controller.</td></tr>
+<tr><td>signal_response</td><td>Builds the fixed signal JSON reply.</td></tr>
+<tr><td>random_token</td><td>Generates safe random keys.</td></tr>
+<tr><td>StorageBase.__init__</td><td>Calls parent, resolves files directory.</td></tr>
+<tr><td>utcnow / new_id</td><td>UTC timestamps and UUID primary keys.</td></tr>
+<tr><td>clean_slug</td><td>Normalizes and validates slugs.</td></tr>
+<tr><td>normalize / normalize_slug / normalize_currency</td><td>Schema validators for keys, slugs, currency.</td></tr>
+<tr><td>exactly_one_value</td><td>Rejects zero or multiple attribute values.</td></tr>
+<tr><td>valid_rules</td><td>Rejects impossible option-group rules.</td></tr>
+<tr><td>calculate_price_cents</td><td>Validates selection and computes trusted price.</td></tr>
+<tr><td>CatalogController.calculate_price_cents</td><td>Controller entry to the pricing service.</td></tr>
+<tr><td>error</td><td>Short signal error reply in catalog routes.</td></tr>
+<tr><td>require_role</td><td>Membership and owner/admin write guard.</td></tr>
+<tr><td>product_payload</td><td>Safe public product shape with variants and options.</td></tr>
+<tr><td>activate_domain</td><td>Activates a business domain idempotently.</td></tr>
+<tr><td>create_category / create_product</td><td>Create shelf and product after ownership checks.</td></tr>
+<tr><td>create_attribute / set_product_attribute</td><td>Create typed fact and assign its value.</td></tr>
+<tr><td>get_owned_product</td><td>Returns product only if this business owns it.</td></tr>
+<tr><td>create_variant</td><td>Creates sellable version with attribute values.</td></tr>
+<tr><td>create_option_group</td><td>Creates choice group with its options atomically.</td></tr>
+<tr><td>price_quote</td><td>Returns trusted server price for a selection.</td></tr>
+<tr><td>public_catalog</td><td>Public active catalog by business slug.</td></tr>
+<tr><td>make_owner_business</td><td>Test helper: registered owner plus business.</td></tr>
+<tr><td>test_restaurant_catalog…</td><td>Proves burger options, rules, price, public read.</td></tr>
+<tr><td>test_clothing_variants…</td><td>Proves shirt variant, attribute, isolation.</td></tr>
+<tr><td>test_controllers_inherit…</td><td>Proves BaseController inheritance.</td></tr>
+<tr><td>test_package_init_exports…</td><td>Proves short package imports work.</td></tr></table>
+</body></html>

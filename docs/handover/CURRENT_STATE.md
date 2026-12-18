@@ -72,3 +72,8 @@ M1 database foundation implemented: PostgreSQL `DATABASE_URL`, SQLAlchemy Base/e
 ## M2 update — 18 December 2026
 
 M2 implemented locally: auth register/login/me, optional Google login, businesses create/list/get/update with membership+role checks, Alembic migration 9a1187fa12ee. Tests: 10 passed, 1 warning. ResponseSignal method applied project-wide. Not committed/pushed; live PostgreSQL still unverified.
+
+
+## M3 update — 18 December 2026
+
+Generic catalog implemented locally: business domains, categories, products, attributes, variants, option groups/options, price quote service, public catalog. Migration d8a7b38bb80e. Tests: 12 passed, 1 warning. Not committed/pushed.

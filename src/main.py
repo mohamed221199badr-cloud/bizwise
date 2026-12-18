@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from models import ResponseSignal
-from routes import auth, base, businesses, customer_files, health
+from routes import auth, base, businesses, catalog, customer_files, health
 
 app = FastAPI()
 app.include_router(base.base_router)
@@ -12,6 +12,7 @@ app.include_router(customer_files.customer_files_router)
 app.include_router(health.health_router)
 app.include_router(auth.auth_router)
 app.include_router(businesses.businesses_router)
+app.include_router(catalog.catalog_router)
 
 
 @app.exception_handler(RequestValidationError)

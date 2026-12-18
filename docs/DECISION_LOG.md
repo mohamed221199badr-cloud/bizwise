@@ -31,3 +31,4 @@ Mohamed simplified the immediate start: begin with one data-acquisition path, di
 BIZWISE is two-sided. First prototype is one restaurant with owner and customer paths. Manual user input is the first data-acquisition implementation. Modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security are the current baseline.
 
 - 18 Dec 2026: M2 identity/business profile implemented locally — email+password+JWT, Argon2id, optional Google ID-token login (disabled until GOOGLE_CLIENT_ID), User/Business/Membership with per-business roles, ResponseSignal everywhere. See ADR-0011. Not committed/pushed.
+- 18 Dec 2026: M3 generic catalog core approved and implemented locally — categories, products, typed attributes, variants, option groups/options, server-side pricing, public catalog read. Restaurants validate first; no restaurant concepts in core. See ADR-0012. Not committed/pushed.

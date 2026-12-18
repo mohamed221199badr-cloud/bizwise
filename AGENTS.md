@@ -10,7 +10,7 @@ BIZWISE is a two-sided modular business platform. The first prototype is one res
 
 - Local implementation through mini-RAG Episode 7 concepts exists: architecture, controllers, routes, settings, and customer-file upload.
 - Public GitHub repository exists: mohamed221199badr-cloud/bizwise, initial commit aa64037.
-- M1 database foundation exists locally: PostgreSQL settings, SQLAlchemy, Alembic, health endpoint, Docker Compose, tests (6 passed, 1 warning; live PostgreSQL verification still owed). M2 identity/business profile exists locally (email+password+JWT, Argon2id, optional Google, User/Business/Membership). No menu, orders, or deployment exists yet.
+- M1 database foundation exists locally: PostgreSQL settings, SQLAlchemy, Alembic, health endpoint, Docker Compose, tests (6 passed, 1 warning; live PostgreSQL verification still owed). M2 identity/business profile exists locally (email+password+JWT, Argon2id, optional Google, User/Business/Membership). M3 generic catalog core exists locally (no restaurant-specific core tables). No orders or deployment exists yet.
 - Confirmed baseline: modular monolith, FastAPI, PostgreSQL, business ID tenant boundary, application authorization plus Row-Level Security.
 - Industry templates and detailed module boundaries still require explicit decisions where marked Proposed.
 
@@ -103,3 +103,5 @@ When Mohamed asks to implement an episode's terminology, do not implement immedi
 ## Relationship to the course
 
 BIZWISE is a completely different project. Borrow only terminology and engineering method, flexibly and in our own words. Do not follow the course literally, copy its wording, or force its sequence when BIZWISE needs a different order or additional capabilities. Add what our product requires, through Mohamed's decision gate.
+
+- Book chapters: every chapter must explain every file, class, and function added or updated in that milestone — what it does, why it exists, and what breaks if removed.
