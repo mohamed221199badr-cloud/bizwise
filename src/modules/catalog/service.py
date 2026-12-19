@@ -49,3 +49,43 @@ class CatalogController(BaseController):
 
     def calculate_price_cents(self, db, product, variant_id, option_ids):
         return calculate_price_cents(db, product, variant_id, option_ids)
+
+
+def product_payloads(db: Session, products: list[Product]) -> list[dict]:
+    """Build payloads for many products in three bounded queries (no N+1)."""
+    if not products:
+        return []
+    product_ids = [product.id for product in products]
+    variants = db.scalars(select(Variant).where(
+        Variant.product_id.in_(product_ids), Variant.is_active.is_(True))).all()
+    groups = db.scalars(select(OptionGroup).where(
+        OptionGroup.product_id.in_(product_ids)).order_by(OptionGroup.sort_order)).all()
+    group_ids = [group.id for group in groups]
+    options = db.scalars(select(Option).where(
+        Option.option_group_id.in_(group_ids), Option.is_active.is_(True)
+    ).order_by(Option.sort_order)).all() if group_ids else []
+
+    variants_by_product: dict[str, list] = {}
+    for variant in variants:
+        variants_by_product.setdefault(variant.product_id, []).append(variant)
+    options_by_group: dict[str, list] = {}
+    for option in options:
+        options_by_group.setdefault(option.option_group_id, []).append(option)
+    groups_by_product: dict[str, list] = {}
+    for group in groups:
+        groups_by_product.setdefault(group.product_id, []).append(group)
+
+    return [{
+        "id": product.id, "business_id": product.business_id, "category_id": product.category_id,
+        "name": product.name, "slug": product.slug, "description": product.description,
+        "product_type": product.product_type.value, "base_price_cents": product.base_price_cents,
+        "currency": product.currency, "is_active": product.is_active,
+        "variants": [{"id": v.id, "name": v.name, "sku": v.sku, "price_cents": v.price_cents}
+                     for v in variants_by_product.get(product.id, [])],
+        "option_groups": [{
+            "id": g.id, "name": g.name, "is_required": g.is_required,
+            "min_select": g.min_select, "max_select": g.max_select,
+            "options": [{"id": o.id, "name": o.name, "price_delta_cents": o.price_delta_cents}
+                        for o in options_by_group.get(g.id, [])],
+        } for g in groups_by_product.get(product.id, [])],
+    } for product in products]

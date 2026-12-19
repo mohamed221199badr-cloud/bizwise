@@ -41,3 +41,10 @@ Exact paths, schemas, status codes, and error codes require design approval and 
 ## Module APIs
 
 Internal module contracts should be explicit application-service interfaces. External module route groups must follow platform-wide authentication, tenant-context, error, pagination, and authorization rules.
+
+## Orders API (M4, implemented locally)
+
+- `POST /api/v1/businesses/{business_id}/orders` — guest or authenticated customer. Header `Idempotency-Key: <uuid>` is required. Body: customer_name, customer_phone, items[{product_id, variant_id?, option_ids[], quantity}]. Server validates catalog selections, calculates totals, snapshots names/prices. Same key + same payload replays the original 201 response; same key + different payload returns 409 `idempotency_key_conflict`; missing/invalid key returns 400 `idempotency_key_required`.
+- `GET /api/v1/businesses/{business_id}/orders?limit=&offset=` — business members only.
+- `GET /api/v1/businesses/{business_id}/orders/{order_id}` — business members only.
+- `PATCH /api/v1/businesses/{business_id}/orders/{order_id}/status` — owner/admin only; generic statuses with guarded transitions.

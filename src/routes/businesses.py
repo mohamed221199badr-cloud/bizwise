@@ -34,8 +34,6 @@ def get_membership(db: Session, user_id: str, business_id: str):
 
 @businesses_router.post("")
 def create_business(payload: BusinessCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     if db.scalar(select(Business).where(Business.slug == payload.slug)):
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
@@ -56,8 +54,6 @@ def create_business(payload: BusinessCreateRequest, current_user=Depends(get_cur
 
 @businesses_router.get("")
 def list_my_businesses(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     rows = db.execute(
         select(Business, Membership.role)
         .join(Membership, Membership.business_id == Business.id)
@@ -75,8 +71,6 @@ def list_my_businesses(current_user=Depends(get_current_user), db: Session = Dep
 
 @businesses_router.get("/{business_id}")
 def get_business(business_id: str, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     membership = get_membership(db, current_user.id, business_id)
     if membership is None:
         return JSONResponse(
@@ -92,8 +86,6 @@ def get_business(business_id: str, current_user=Depends(get_current_user), db: S
 
 @businesses_router.patch("/{business_id}")
 def update_business(business_id: str, payload: BusinessUpdateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     membership = get_membership(db, current_user.id, business_id)
     if membership is None:
         return JSONResponse(

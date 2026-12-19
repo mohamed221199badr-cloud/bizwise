@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +14,7 @@ from modules.catalog.schemas import (
     OptionGroupCreateRequest, PriceQuoteRequest, ProductAttributeSetRequest,
     ProductCreateRequest, VariantCreateRequest,
 )
-from modules.catalog.service import CatalogSelectionError, calculate_price_cents
+from modules.catalog.service import CatalogSelectionError, calculate_price_cents, product_payloads
 from modules.identity import Business, Membership, MembershipRole
 from modules.security import get_current_user
 
@@ -36,27 +36,11 @@ def require_role(db, user, business_id, write=False):
 
 
 def product_payload(db, product):
-    variants = db.scalars(select(Variant).where(Variant.product_id == product.id, Variant.is_active.is_(True))).all()
-    groups = db.scalars(select(OptionGroup).where(OptionGroup.product_id == product.id).order_by(OptionGroup.sort_order)).all()
-    return {
-        "id": product.id, "business_id": product.business_id, "category_id": product.category_id,
-        "name": product.name, "slug": product.slug, "description": product.description,
-        "product_type": product.product_type.value, "base_price_cents": product.base_price_cents,
-        "currency": product.currency, "is_active": product.is_active,
-        "variants": [{"id": v.id, "name": v.name, "sku": v.sku, "price_cents": v.price_cents} for v in variants],
-        "option_groups": [{
-            "id": g.id, "name": g.name, "is_required": g.is_required,
-            "min_select": g.min_select, "max_select": g.max_select,
-            "options": [{"id": o.id, "name": o.name, "price_delta_cents": o.price_delta_cents}
-                        for o in db.scalars(select(Option).where(Option.option_group_id == g.id, Option.is_active.is_(True)).order_by(Option.sort_order)).all()],
-        } for g in groups],
-    }
+    return product_payloads(db, [product])[0]
 
 
 @catalog_router.post("/businesses/{business_id}/domains")
 def activate_domain(business_id, payload: DomainActivateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -70,8 +54,6 @@ def activate_domain(business_id, payload: DomainActivateRequest, current_user=De
 
 @catalog_router.post("/businesses/{business_id}/categories")
 def create_category(business_id, payload: CategoryCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -88,8 +70,6 @@ def create_category(business_id, payload: CategoryCreateRequest, current_user=De
 
 @catalog_router.post("/businesses/{business_id}/products")
 def create_product(business_id, payload: ProductCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -109,8 +89,6 @@ def create_product(business_id, payload: ProductCreateRequest, current_user=Depe
 
 @catalog_router.post("/businesses/{business_id}/attributes")
 def create_attribute(business_id, payload: AttributeCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -131,8 +109,6 @@ def get_owned_product(db, business_id, product_id):
 
 @catalog_router.post("/businesses/{business_id}/products/{product_id}/attributes")
 def set_product_attribute(business_id, product_id, payload: ProductAttributeSetRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -153,8 +129,6 @@ def set_product_attribute(business_id, product_id, payload: ProductAttributeSetR
 
 @catalog_router.post("/businesses/{business_id}/products/{product_id}/variants")
 def create_variant(business_id, product_id, payload: VariantCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -177,8 +151,6 @@ def create_variant(business_id, product_id, payload: VariantCreateRequest, curre
 
 @catalog_router.post("/businesses/{business_id}/products/{product_id}/option-groups")
 def create_option_group(business_id, product_id, payload: OptionGroupCreateRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id, write=True)
     if err:
         return err
@@ -195,8 +167,6 @@ def create_option_group(business_id, product_id, payload: OptionGroupCreateReque
 
 @catalog_router.post("/businesses/{business_id}/products/{product_id}/price-quote")
 def price_quote(business_id, product_id, payload: PriceQuoteRequest, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if isinstance(current_user, JSONResponse):
-        return current_user
     _, err = require_role(db, current_user, business_id)
     if err:
         return err
@@ -211,15 +181,15 @@ def price_quote(business_id, product_id, payload: PriceQuoteRequest, current_use
 
 
 @catalog_router.get("/public/businesses/{business_slug}/catalog")
-def public_catalog(business_slug, db: Session = Depends(get_db)):
+def public_catalog(business_slug, limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db)):
     business = db.scalar(select(Business).where(Business.slug == business_slug, Business.status == "active"))
     if business is None:
         return error(ResponseSignal.BUSINESS_NOT_FOUND, 404)
     categories = db.scalars(select(Category).where(Category.business_id == business.id, Category.is_active.is_(True)).order_by(Category.sort_order)).all()
-    products = db.scalars(select(Product).where(Product.business_id == business.id, Product.is_active.is_(True)).order_by(Product.name)).all()
+    products = db.scalars(select(Product).where(Product.business_id == business.id, Product.is_active.is_(True)).order_by(Product.name).limit(limit).offset(offset)).all()
     return JSONResponse(status_code=200, content={
         "signal": ResponseSignal.CATALOG_FOUND.value,
         "business": {"id": business.id, "name": business.name, "slug": business.slug},
         "categories": [{"id": c.id, "name": c.name, "slug": c.slug, "parent_id": c.parent_id} for c in categories],
-        "products": [product_payload(db, p) for p in products],
+        "products": product_payloads(db, products),
     })

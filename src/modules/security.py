@@ -3,8 +3,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from fastapi import Depends, status
-from fastapi.responses import JSONResponse
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -43,9 +42,9 @@ def create_access_token(user: User) -> str:
 
 
 def unauthorized():
-    return JSONResponse(
+    raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        content={"signal": ResponseSignal.UNAUTHORIZED.value},
+        detail={"signal": ResponseSignal.UNAUTHORIZED.value},
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -54,9 +53,9 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
-    """Return User or a JSONResponse. Identity comes only from verified JWT sub."""
+    """Return the authenticated User. Identity comes only from verified JWT sub."""
     if credentials is None:
-        return unauthorized()
+        unauthorized()
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -65,10 +64,20 @@ def get_current_user(
             algorithms=[settings.JWT_ALGORITHM],
         )
     except jwt.PyJWTError:
-        return unauthorized()
+        unauthorized()
     if payload.get("type") != "access" or not payload.get("sub"):
-        return unauthorized()
+        unauthorized()
     user = db.get(User, payload["sub"])
     if user is None or not user.is_active:
-        return unauthorized()
+        unauthorized()
     return user
+
+
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+):
+    """Return the user when a valid token is present, otherwise None (guest)."""
+    if credentials is None:
+        return None
+    return get_current_user(credentials=credentials, db=db)

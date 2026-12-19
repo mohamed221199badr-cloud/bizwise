@@ -32,3 +32,4 @@ BIZWISE is two-sided. First prototype is one restaurant with owner and customer 
 
 - 18 Dec 2026: M2 identity/business profile implemented locally — email+password+JWT, Argon2id, optional Google ID-token login (disabled until GOOGLE_CLIENT_ID), User/Business/Membership with per-business roles, ResponseSignal everywhere. See ADR-0011. Not committed/pushed.
 - 18 Dec 2026: M3 generic catalog core approved and implemented locally — categories, products, typed attributes, variants, option groups/options, server-side pricing, public catalog read. Restaurants validate first; no restaurant concepts in core. See ADR-0012. Not committed/pushed.
+- 18 Dec 2026: M4 orders — guest + account ordering, generic statuses, required UUID idempotency key scoped by business with payload hash, stored response replay, 409 on payload mismatch, atomic commit. See ADR-0013. Implemented locally on fix/security-basics; not committed/pushed.

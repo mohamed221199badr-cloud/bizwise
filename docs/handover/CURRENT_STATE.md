@@ -77,3 +77,15 @@ M2 implemented locally: auth register/login/me, optional Google login, businesse
 ## M3 update — 18 December 2026
 
 Generic catalog implemented locally: business domains, categories, products, attributes, variants, option groups/options, price quote service, public catalog. Migration d8a7b38bb80e. Tests: 12 passed, 1 warning. Not committed/pushed.
+
+
+## Security basics update — 18 December 2026
+
+Implemented and tested on branch fix/security-basics: M1 database foundation, M2 identity and business profile, M3 generic catalog, and the customer file upload endpoint. Upload now requires an authenticated owner/admin member and enforces size while streaming. Auth dependency raises HTTP 401 with the same signal body. JWT_SECRET_KEY has no default and startup fails without a real secret. Auth endpoints are rate limited in-process. Registration race returns 409. Public catalog payloads are bulk-loaded and paginated in SQL.
+
+Still not implemented: orders, payments, billing, inventory, customer import parsing/mapping/review, manual customer creation, password reset, email verification, refresh tokens, membership invitations, frontend, deployment, and live PostgreSQL verification on the build machine. ADR statuses were not changed by this update.
+
+
+## M4 update — 18 December 2026
+
+Generic orders implemented locally: guest/account ordering, snapshots, server totals, generic status transitions, required idempotency key with unique (business_id, idempotency_key), payload hash, stored response replay, 409 conflict, atomic commit. Migration c0368576996e. ADR-0013. Not committed/pushed/deployed. Live PostgreSQL concurrency unverified.

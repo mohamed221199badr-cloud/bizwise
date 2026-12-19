@@ -1,0 +1,171 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 4 · M4 Generic Orders · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.55;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.90),rgba(3,35,32,.22) 48%,rgba(3,35,32,.75))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}
+.kicker{color:#0b6e4f;font-weight:700;letter-spacing:2px}.cover h1{font-size:34pt;line-height:1.1;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}.cover .small{font-size:11pt;color:#cfe8dc}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:22px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9.5pt;white-space:pre-wrap;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.small{color:#555}.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-04-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 4</span><h1>One Tap,<br>One Order</h1><p>M4 Generic Orders: guest or account, snapshot prices, guarded statuses, and a required idempotency key.</p><p class="small">Working name · Implemented locally 18 December 2026 · Tests: 26 passed, 1 warning · Branch fix/security-basics · Not committed, pushed, or deployed</p></div></section>
+
+<h2>1. The situation</h2>
+<p>A customer sees Ahmed's burger, chooses Large, and taps “Place order”. The network hangs. The customer taps again. Without protection, Ahmed receives two identical orders and the kitchen cooks twice.</p>
+<p>The same danger exists in a clothing shop, a pharmacy, and a distributor. So the order core stays generic: no restaurant words in the tables, no menu logic in the service.</p>
+<div class="card"><b>Decisions Mohamed approved:</b> guest and account ordering together; simple generic statuses; a required idempotency key; technical decisions also pass through Mohamed before implementation.</div>
+
+<h2>2. The journey of one order</h2>
+<div class="flow"><span>Client UUID key</span><span>→ Pydantic shape check</span><span>→ Business active?</span><span>→ Server price</span><span>→ Snapshot</span><span>→ One transaction</span><span>→ 201</span></div>
+<p>On a retry with the same key and the same payload, the server returns the original 201 response. It does not create a second order. The same key with a different payload returns <b>409 Conflict</b>, because the client reused a key for a different intention.</p>
+
+<h2>3. Pydantic: the first guard, not the only guard</h2>
+<p>Yes — Pydantic validates the API input before our logic runs. It checks the <b>shape</b> and simple rules:</p>
+<div class="code">class OrderItemRequest(BaseModel):
+    product_id: str
+    variant_id: str | None = None
+    option_ids: list[str] = Field(default_factory=list)
+    quantity: int = Field(default=1, ge=1, le=1000)
+
+class OrderCreateRequest(BaseModel):
+    customer_name: str = Field(min_length=1, max_length=160)
+    customer_phone: str = Field(min_length=5, max_length=32)
+    items: list[OrderItemRequest] = Field(min_length=1, max_length=100)</div>
+<table><tr><th style="width:34%">Guard</th><th>What it checks</th><th style="width:28%">Example failure</th></tr>
+<tr><td>Pydantic schema</td><td>Types, required fields, lengths, numeric ranges.</td><td>Quantity 0, empty items, missing phone → 422 validation_failed.</td></tr>
+<tr><td>Route</td><td>Idempotency-Key present and a valid UUID; business exists and is active; membership for owner reads.</td><td>Missing key → 400. Stranger reading orders → business_not_found.</td></tr>
+<tr><td>Service</td><td>Product belongs to this business and is active; one currency; variant and option rules; trusted price.</td><td>Product from another business → order_not_valid.</td></tr>
+<tr><td>Database</td><td>Unique (business_id, idempotency_key); foreign keys; one idempotency record per order.</td><td>Two simultaneous duplicates: one commits, one rolls back.</td></tr></table>
+<div class="card warn"><b>Rule:</b> Pydantic can prove a quantity is between 1 and 1000. It cannot prove the product belongs to Ahmed. Shape rules live in schemas; business rules live in services; final truth lives in database constraints.</div>
+
+<h2>4. Snapshots: history must not change</h2>
+<p>Today the burger costs 120. Tomorrow Ahmed raises it to 150. Yesterday's order must still say 120. So each order item copies the product name, variant name, and unit price at order time. Each chosen option copies its group name, option name, and price delta. The catalog may change; history does not.</p>
+<p>Money stays in integer minor units: <b>total_cents</b>, never floating point. The server calculates every price through the M3 catalog cashier. The client never sends a price.</p>
+
+<h2>5. Generic statuses, guarded transitions</h2>
+<div class="flow"><span>new</span><span>→ accepted</span><span>→ in_progress</span><span>→ ready</span><span>→ completed</span></div>
+<p>Cancellation is allowed before completion. Completed and cancelled are final. An order cannot jump from new to completed: the route checks the allowed-transition map before saving. Only an owner or admin member may change status; any member may read.</p>
+
+<h2>6. Idempotency, piece by piece</h2>
+<h3>The key</h3><p>The client generates one UUID for every new order attempt and sends it in the Idempotency-Key header. A retry of the same attempt reuses the same key. A genuinely new order gets a new key.</p>
+<h3>The scope</h3><p>Uniqueness is scoped by business: the database constraint is on the pair (business_id, idempotency_key). Two different businesses may receive the same key without colliding.</p>
+<h3>The hash</h3><p>The server stores a SHA-256 hash of the canonical payload plus the customer user ID. Same key and same hash means a true retry. Same key and different hash means key reuse for a different order: 409.</p>
+<h3>The stored response</h3><p>The original response status and body are stored with the record, so a retry replays exactly what the first request returned — same order ID, same total, same 201.</p>
+<h3>The race</h3><p>Two requests arrive at the same moment. Both check first and find nothing. Both try to commit. The unique constraint lets one win; the loser rolls back its whole transaction — no half order, no orphan items — then reads and replays the winner's response.</p>
+<div class="code">try:
+    db.commit()
+except IntegrityError:
+    db.rollback()
+    existing = _existing_response(db, business_id, idempotency_key, digest)
+    if existing is not None:
+        return existing
+    raise</div>
+<div class="card"><b>Atomicity:</b> order, items, options, and idempotency record commit together or not at all. There is never an order without its key record, and never a key record pointing at a missing order.</div>
+
+<h2>7. Decisions: why, and when alternatives win</h2>
+<table><tr><th style="width:28%">Decision</th><th>Why now</th><th style="width:32%">When the alternative wins</th></tr>
+<tr><td>Guest + account together</td><td>Fast first order by name and phone; account orders keep user history. Optional user ID plus name/phone snapshot serves both.</td><td>Account-only for private B2B; guest-only for a tiny single-shop tool.</td></tr>
+<tr><td>Generic statuses</td><td>One core for restaurant, clothing, pharmacy, distributor.</td><td>Custom statuses as a domain extension when a real workflow needs them.</td></tr>
+<tr><td>Required idempotency key</td><td>Retries are normal on mobile networks; duplicates cost real money and food.</td><td>Optional keys only when duplicates are harmless, which orders are not.</td></tr>
+<tr><td>Database unique constraint</td><td>Application checks alone lose races; the database is the final referee.</td><td>A lock service only at a scale one database cannot serve.</td></tr>
+<tr><td>Stored response replay</td><td>The retry must return the original order, not a rebuilt guess.</td><td>Rebuilding wins only if responses are pure functions of stored rows.</td></tr>
+<tr><td>Snapshot names and prices</td><td>Catalog edits must never rewrite order history.</td><td>Live references for data that must always show current values, like stock.</td></tr></table>
+
+<h2>8. Failure cases</h2>
+<ul>
+<li>Double tap, no key: two orders, double cooking, angry customer.</li>
+<li>Key without hash: a reused key silently returns the wrong order.</li>
+<li>Check-then-insert without a unique constraint: simultaneous requests both pass the check.</li>
+<li>Order saved, key record failed: the retry creates a duplicate.</li>
+<li>Client-sent price: anyone orders a burger for one cent.</li>
+<li>No snapshot: raising today's price falsifies yesterday's revenue.</li>
+<li>Status jump new → completed: the kitchen never saw the order, the books say delivered.</li>
+<li>Reading another business's orders: membership is checked before every owner read.</li>
+</ul>
+
+<h2>9. Verification</h2>
+<p>Full suite: <b>26 passed, 1 warning</b> in 9.00s. M4 tests prove first success, retry replaying the original response, simultaneous duplicate threads creating one order, same key with a different payload returning 409, rollback leaving no order or record before a successful retry, missing key returning 400, owner status flow, and tenant isolation.</p>
+<div class="card warn"><b>Honest limits:</b> idempotency records are kept indefinitely — a retention policy is future work. Live PostgreSQL concurrency is not verified on this machine; tests use SQLite with real unique constraints and simultaneous threads. Payments, delivery, and notifications are not part of M4. Nothing is committed, pushed, or deployed.</div>
+
+<h2>10. Stop and check</h2>
+<ol>
+<li>Why must the client reuse the same key on a retry, but generate a new key for a new order?</li>
+<li>Pydantic accepted the request. Name two things that can still make the order invalid.</li>
+<li>Why is the unique constraint on the pair, not on the key alone?</li>
+<li>Two duplicates race. Who wins, and what does the loser return?</li>
+<li>Why copy the product name into the order item?</li>
+</ol>
+<h2>Answers</h2>
+<ol>
+<li>The key names one intention. Same intention, same key; new intention, new key.</li>
+<li>The product belongs to another business or is inactive; the variant or option selection breaks catalog rules; mixed currencies.</li>
+<li>Keys are scoped per business, so different businesses never collide.</li>
+<li>The database constraint decides. The loser rolls back and replays the winner's stored response.</li>
+<li>So catalog renames and price changes never rewrite order history.</li>
+</ol>
+<h2>Interview answer</h2>
+<div class="card">Order creation requires a client-generated idempotency key scoped by business, enforced by a database unique constraint. We store a payload hash and the original response in the same transaction as the order, so retries replay safely, key reuse with a different payload returns 409, and concurrent duplicates produce exactly one order. Prices are calculated server-side and snapshotted, and the model stays generic across industries.</div>
+
+<h2>11. Every file added or updated in M4</h2>
+<table><tr><th style="width:38%">File</th><th>What it does · why / what breaks without it</th></tr>
+<tr><td>src/modules/orders/models.py</td><td>Order, item, option, and idempotency tables. Without it, orders have nowhere to live.</td></tr>
+<tr><td>src/modules/orders/schemas.py</td><td>Pydantic request validation. Without it, malformed input reaches business logic.</td></tr>
+<tr><td>src/modules/orders/service.py</td><td>Hashing, pricing, snapshots, atomic creation, replay. Without it, rules scatter into routes.</td></tr>
+<tr><td>src/modules/orders/__init__.py</td><td>Public orders imports. Without it, long fragile import paths.</td></tr>
+<tr><td>src/routes/orders.py</td><td>Place, list, read, and status endpoints with membership guards. Without it, clients cannot order.</td></tr>
+<tr><td>src/routes/__init__.py</td><td>Exports the orders routes for app wiring.</td></tr>
+<tr><td>src/main.py</td><td>Registers the orders router; keeps the 422 validation_failed handler.</td></tr>
+<tr><td>src/modules/security.py</td><td>Adds optional user so guests can order and accounts are linked when present.</td></tr>
+<tr><td>src/models/enums/ResponseEnums.py</td><td>Fixed order and idempotency signals. Without them, free-text inconsistent replies.</td></tr>
+<tr><td>src/alembic/env.py</td><td>Registers order tables for migrations.</td></tr>
+<tr><td>src/alembic/versions/c0368576996e…py</td><td>Creates the four order tables and the unique constraint in a real database.</td></tr>
+<tr><td>tests/test_m4_orders_idempotency.py</td><td>Success, retry, race, conflict, rollback, status, isolation tests.</td></tr>
+<tr><td>docs/decisions/ADR-0013…md</td><td>Required idempotency key decision, alternatives, and trade-offs.</td></tr>
+<tr><td>docs/API_CONTRACTS.md</td><td>Order endpoints, header, and status codes for client builders.</td></tr>
+<tr><td>docs/DECISION_LOG.md</td><td>Chronological M4 decision entry.</td></tr>
+<tr><td>docs/handover/CURRENT_STATE.md</td><td>Truthful current state for the next agent.</td></tr>
+<tr><td>README.md</td><td>States M4 implemented locally and what is still missing.</td></tr>
+<tr><td>docs/book/chapter-04…html/pdf + cover</td><td>This illustrated chapter and its editable source.</td></tr></table>
+<p class="small">Security-fix files changed on the same branch belong to that separate task and are not explained here, per Mohamed's instruction for that task.</p>
+
+<h2>12. Every class added or updated</h2>
+<table><tr><th style="width:38%">Class</th><th>Responsibility</th></tr>
+<tr><td>OrderStatus</td><td>The six generic statuses: new, accepted, in_progress, ready, completed, cancelled.</td></tr>
+<tr><td>Order</td><td>One order: business, optional customer user, name/phone snapshot, status, total, currency, timestamps.</td></tr>
+<tr><td>OrderItem</td><td>One ordered line with product/variant name and price snapshots.</td></tr>
+<tr><td>OrderItemOption</td><td>One chosen option with group/name/price-delta snapshot.</td></tr>
+<tr><td>OrderIdempotencyRecord</td><td>Key, payload hash, order link, stored response; unique per business and key.</td></tr>
+<tr><td>OrderItemRequest</td><td>Validates product, optional variant, option IDs, quantity 1–1000.</td></tr>
+<tr><td>OrderCreateRequest</td><td>Validates customer name, phone, and 1–100 items.</td></tr>
+<tr><td>OrderStatusUpdateRequest</td><td>Carries the requested status; the route validates the transition.</td></tr>
+<tr><td>IdempotencyConflict</td><td>Signals same key, different payload; the route maps it to 409.</td></tr>
+<tr><td>OrderValidationError</td><td>Signals a business-rule failure; the route maps it to 400 order_not_valid.</td></tr>
+<tr><td>OrderController</td><td>Controller facade inheriting BaseController, delegating to the service.</td></tr>
+<tr><td>ResponseSignal</td><td>Updated with order_created, order_found, order_list, order_updated, order_not_found, order_not_valid, order_status_not_valid, idempotency_key_required, idempotency_key_conflict.</td></tr></table>
+
+<h2>13. Every function added or updated</h2>
+<table><tr><th style="width:38%">Function</th><th>What it does</th></tr>
+<tr><td>utcnow / new_id</td><td>UTC timestamps and UUID primary keys for order tables.</td></tr>
+<tr><td>request_hash</td><td>Canonical JSON of payload plus customer user ID, hashed with SHA-256.</td></tr>
+<tr><td>order_payload</td><td>Builds the safe public order shape with items and options.</td></tr>
+<tr><td>_existing_response</td><td>Finds a prior record; replays it, or raises conflict on hash mismatch.</td></tr>
+<tr><td>create_order (service)</td><td>Validates, prices, snapshots, and commits order plus record atomically; replays on race loss.</td></tr>
+<tr><td>get_order</td><td>Reads one order only inside its own business, with items and options loaded.</td></tr>
+<tr><td>OrderController.create_order</td><td>Controller entry point to the order service.</td></tr>
+<tr><td>error</td><td>Short fixed-signal error reply in order routes.</td></tr>
+<tr><td>require_membership</td><td>Member-only reads; owner/admin-only status writes; strangers see business_not_found.</td></tr>
+<tr><td>place_order</td><td>Validates the UUID key and active business, then creates or replays the order.</td></tr>
+<tr><td>list_orders</td><td>Member-only, newest first, SQL limit/offset pagination.</td></tr>
+<tr><td>read_order</td><td>Member-only single order read.</td></tr>
+<tr><td>update_order_status</td><td>Owner/admin status change through the allowed-transition map.</td></tr>
+<tr><td>get_optional_user</td><td>Returns the logged-in user when a valid token exists, otherwise None for guests.</td></tr>
+<tr><td>upgrade / downgrade</td><td>Alembic migration creating and removing the four order tables.</td></tr>
+<tr><td>setup / payload (tests)</td><td>Isolated test database and a reusable order payload builder.</td></tr>
+<tr><td>test_first_success_and_retry…</td><td>Proves one order and an identical replayed response.</td></tr>
+<tr><td>test_missing_key_and_different…</td><td>Proves 400 without a key and 409 on key reuse with a different payload.</td></tr>
+<tr><td>test_duplicate_simultaneous…</td><td>Proves concurrent duplicates create exactly one order.</td></tr>
+<tr><td>test_rollback_then_retry…</td><td>Proves a failed attempt leaves nothing behind and the retry succeeds.</td></tr>
+<tr><td>test_owner_status_flow…</td><td>Proves guarded transitions and tenant isolation.</td></tr></table>
+</body></html>
