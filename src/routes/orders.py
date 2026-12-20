@@ -6,6 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from db.session import get_db
+from helpers.logging_config import get_logger
+
+logger = get_logger("orders")
 from models import ResponseSignal
 from modules.identity import Business, Membership, MembershipRole
 from modules.orders.models import Order, OrderItem, OrderStatus
@@ -57,8 +60,10 @@ def place_order(business_id, payload: OrderCreateRequest,
             db, business_id, payload,
             current_user.id if current_user else None, key)
     except IdempotencyConflict:
+        logger.warning("idempotency_conflict business_id=%s", business_id)
         return error(ResponseSignal.IDEMPOTENCY_KEY_CONFLICT, status.HTTP_409_CONFLICT)
     except OrderValidationError:
+        logger.warning("order_validation_failed business_id=%s", business_id)
         return error(ResponseSignal.ORDER_NOT_VALID, status.HTTP_400_BAD_REQUEST)
     return JSONResponse(status_code=status_code, content=body)
 

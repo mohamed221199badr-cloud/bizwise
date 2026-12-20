@@ -111,3 +111,10 @@ class OptionGroupCreateRequest(BaseModel):
 class PriceQuoteRequest(BaseModel):
     variant_id: str | None = None
     option_ids: list[str] = Field(default_factory=list)
+
+
+class ProductUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    base_price_cents: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None

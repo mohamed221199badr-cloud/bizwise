@@ -1,6 +1,6 @@
 # BIZWISE (working name)
 
-> Status: M1 database foundation, M2 identity and business profile, and M3 generic catalog, and M4 generic orders with required idempotency keys are implemented and tested, plus the authenticated customer file upload endpoint. The project name may change.
+> Status: M1 database foundation, M2 identity and business profile, and M3 generic catalog, and M4 generic orders with required idempotency keys, and M5 manual customer/product data entry are implemented and tested, plus the authenticated customer file upload endpoint. The project name may change.
 
 BIZWISE is a modular, API-first business platform for small and medium-sized businesses that have no ERP or reliable way to collect and organize business data.
 

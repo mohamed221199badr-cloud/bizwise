@@ -6,6 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from db.session import get_db
+from helpers.logging_config import get_logger
+
+logger = get_logger("auth")
 from helpers.config import get_settings
 from models import ResponseSignal
 from modules import rate_limit
@@ -61,6 +64,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     try:
         db.commit()
     except IntegrityError:
+        logger.warning("registration_duplicate_race")
         db.rollback()
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"signal": ResponseSignal.USER_ALREADY_EXISTS.value})
     db.refresh(user)
@@ -103,6 +107,7 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
         response.raise_for_status()
         claims = response.json()
     except Exception:
+        logger.exception("google_login_verification_failed")
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
             content={"signal": ResponseSignal.GOOGLE_LOGIN_FAILED.value},

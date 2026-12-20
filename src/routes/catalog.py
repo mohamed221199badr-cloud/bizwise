@@ -11,7 +11,7 @@ from modules.catalog.models import (
 )
 from modules.catalog.schemas import (
     AttributeCreateRequest, CategoryCreateRequest, DomainActivateRequest,
-    OptionGroupCreateRequest, PriceQuoteRequest, ProductAttributeSetRequest,
+    OptionGroupCreateRequest, PriceQuoteRequest, ProductUpdateRequest, ProductAttributeSetRequest,
     ProductCreateRequest, VariantCreateRequest,
 )
 from modules.catalog.service import CatalogSelectionError, calculate_price_cents, product_payloads
@@ -193,3 +193,39 @@ def public_catalog(business_slug, limit: int = Query(default=50, ge=1, le=200), 
         "categories": [{"id": c.id, "name": c.name, "slug": c.slug, "parent_id": c.parent_id} for c in categories],
         "products": product_payloads(db, products),
     })
+
+
+@catalog_router.get("/businesses/{business_id}/products")
+def list_products(business_id, q: str | None = Query(default=None, max_length=200),
+                  limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+                  current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id)
+    if err:
+        return err
+    query = select(Product).where(Product.business_id == business_id)
+    if q:
+        query = query.where(Product.name.ilike(f"%{q.strip()}%"))
+    products = db.scalars(query.order_by(Product.created_at.desc()).limit(limit).offset(offset)).all()
+    return JSONResponse(status_code=200, content={
+        "signal": ResponseSignal.PRODUCT_LIST.value,
+        "products": product_payloads(db, list(products))})
+
+
+@catalog_router.patch("/businesses/{business_id}/products/{product_id}")
+def update_product(business_id, product_id, payload: ProductUpdateRequest,
+                   current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id, write=True)
+    if err:
+        return err
+    product = get_owned_product(db, business_id, product_id)
+    if product is None:
+        return error(ResponseSignal.PRODUCT_NOT_FOUND, status.HTTP_404_NOT_FOUND)
+    data = payload.model_dump(exclude_unset=True)
+    for field, value in data.items():
+        if value is not None or field == "description":
+            setattr(product, field, value.strip() if isinstance(value, str) else value)
+    db.commit()
+    db.refresh(product)
+    return JSONResponse(status_code=200, content={
+        "signal": ResponseSignal.PRODUCT_UPDATED.value,
+        "product": product_payload(db, product)})

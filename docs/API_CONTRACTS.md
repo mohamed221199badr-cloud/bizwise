@@ -48,3 +48,11 @@ Internal module contracts should be explicit application-service interfaces. Ext
 - `GET /api/v1/businesses/{business_id}/orders?limit=&offset=` — business members only.
 - `GET /api/v1/businesses/{business_id}/orders/{order_id}` — business members only.
 - `PATCH /api/v1/businesses/{business_id}/orders/{order_id}/status` — owner/admin only; generic statuses with guarded transitions.
+
+## Manual data API (M5, implemented locally)
+
+- `POST /api/v1/businesses/{business_id}/customers` — owner/admin. Name+phone required; email/address/notes optional. Duplicate normalized phone returns 409 `customer_duplicate_warning` with existing customers unless `confirm_duplicate: true`.
+- `GET /api/v1/businesses/{business_id}/customers?q=&limit=&offset=` — members; search by name or phone.
+- `PATCH /api/v1/businesses/{business_id}/customers/{customer_id}` — owner/admin.
+- `GET /api/v1/businesses/{business_id}/products?q=&limit=&offset=` — members; includes inactive products.
+- `PATCH /api/v1/businesses/{business_id}/products/{product_id}` — owner/admin; name, description, base_price_cents, is_active.

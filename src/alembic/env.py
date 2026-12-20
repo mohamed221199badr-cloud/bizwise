@@ -5,6 +5,7 @@ from db.session import Base
 from modules import identity  # noqa: F401
 from modules.catalog import models as catalog_models  # noqa: F401
 from modules.orders import models as order_models  # noqa: F401
+from modules.customers import models as customer_models  # noqa: F401
 from helpers.config import get_settings
 
 config = context.config

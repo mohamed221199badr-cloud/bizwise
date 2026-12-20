@@ -89,3 +89,10 @@ Still not implemented: orders, payments, billing, inventory, customer import par
 ## M4 update — 18 December 2026
 
 Generic orders implemented locally: guest/account ordering, snapshots, server totals, generic status transitions, required idempotency key with unique (business_id, idempotency_key), payload hash, stored response replay, 409 conflict, atomic commit. Migration c0368576996e. ADR-0013. Not committed/pushed/deployed. Live PostgreSQL concurrency unverified.
+
+
+## M5 update — 19 December 2026
+
+Manual customers and product management implemented locally on feature/m5-manual-data. Migration 60b0eaaa4f38. Tests 30 passed, 1 warning. Not committed/pushed/deployed. Open decisions: RLS, audit trail, soft deletes.
+
+Logging added 19 Dec 2026: central logger, response middleware, exception-handler and try/except boundary logs, no secrets/PII. Tests 31 passed, 1 warning.

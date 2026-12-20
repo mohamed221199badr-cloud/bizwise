@@ -105,3 +105,5 @@ When Mohamed asks to implement an episode's terminology, do not implement immedi
 BIZWISE is a completely different project. Borrow only terminology and engineering method, flexibly and in our own words. Do not follow the course literally, copy its wording, or force its sequence when BIZWISE needs a different order or additional capabilities. Add what our product requires, through Mohamed's decision gate.
 
 - Book chapters: every chapter must explain every file, class, and function added or updated in that milestone — what it does, why it exists, and what breaks if removed.
+
+- Logging rule (Mohamed, 19 Dec 2026): every response returned to the user is logged (info 2xx/3xx, warning 4xx, error 5xx) with method, path, status, signal, and duration; every try/except boundary logs its warning or error. Never log passwords, tokens, full phone numbers, or request bodies.

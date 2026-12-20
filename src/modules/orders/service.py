@@ -13,6 +13,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from controllers.base_controller import BaseController
+from helpers.logging_config import get_logger
+
+logger = get_logger("orders.service")
 from modules.catalog.models import Option, OptionGroup, Product, Variant
 from modules.catalog.service import CatalogSelectionError, calculate_price_cents
 from modules.orders.models import Order, OrderIdempotencyRecord, OrderItem, OrderItemOption
@@ -149,6 +152,7 @@ def create_order(db: Session, business_id: str, payload: OrderCreateRequest,
     try:
         db.commit()
     except IntegrityError:
+        logger.warning("order_idempotency_race business_id=%s", business_id)
         db.rollback()
         existing = _existing_response(db, business_id, idempotency_key, digest)
         if existing is not None:

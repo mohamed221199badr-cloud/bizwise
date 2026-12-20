@@ -3,11 +3,14 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from db.session import get_db
+from helpers.logging_config import get_logger, user_id_var
+
+logger = get_logger("security")
 from helpers.config import get_settings
 from models import ResponseSignal
 from modules.identity import User
@@ -50,6 +53,7 @@ def unauthorized():
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
@@ -64,20 +68,24 @@ def get_current_user(
             algorithms=[settings.JWT_ALGORITHM],
         )
     except jwt.PyJWTError:
+        logger.warning("invalid_access_token", extra={"security": True, "status": 401})
         unauthorized()
     if payload.get("type") != "access" or not payload.get("sub"):
         unauthorized()
     user = db.get(User, payload["sub"])
     if user is None or not user.is_active:
         unauthorized()
+    request.state.user_id = user.id
+    user_id_var.set(user.id)
     return user
 
 
 def get_optional_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
     """Return the user when a valid token is present, otherwise None (guest)."""
     if credentials is None:
         return None
-    return get_current_user(credentials=credentials, db=db)
+    return get_current_user(request=request, credentials=credentials, db=db)

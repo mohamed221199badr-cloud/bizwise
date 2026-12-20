@@ -1,0 +1,175 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 5 · M5 Manual Data · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.6;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.92),rgba(3,35,32,.25) 48%,rgba(3,35,32,.78))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}
+.cover h1{font-size:34pt;line-height:1.15;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}.cover .small{font-size:11pt;color:#cfe8dc}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:22px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}
+.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9pt;white-space:pre-wrap;word-break:break-word;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-03-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 5</span><h1>From Notebook<br>to Database</h1><p>M5 Manual Data Entry: customers and products by hand, duplicate warning without silent merging, phone normalization that keeps the original.</p><p class="small">Implemented locally 19 December 2026 · Tests: 30 passed, 1 warning · Branch feature/m5-manual-data · Not committed, pushed, or deployed</p></div></section>
+
+<h2>1. The real situation</h2>
+<p>A business owner has customers in a paper notebook, or only in employees' memory. There is no file to import. Before any smart extraction, the owner must enter the first customer by hand in seconds, and trust that the system will not mix two people or create the same person three times in three phone formats.</p>
+<p>The same owner who entered products must also see all of them, including inactive ones, search them, and change a price. Create-only is half a tool.</p>
+<div class="card"><b>Mohamed's decisions:</b> name and phone required, every extra optional; duplicate phone means warning then human confirmation; normalize the phone for matching and keep the original; customers and products together; product list, search, and update; no delete until soft delete and audit trail are decided.</div>
+
+<h2>2. The journey of one customer</h2>
+<div class="flow"><span>Name + phone</span><span>→ Pydantic shape</span><span>→ Membership + role</span><span>→ Normalize phone</span><span>→ Duplicate check</span><span>→ Save or warn</span></div>
+<p>If the phone already exists in this business, the answer is neither silent success nor hard refusal. It is a <b>409 warning</b> showing the existing customers. The human decides: same person, stop; shared family phone, confirm explicitly and create the second record. Never a silent merge, because a wrong merge mixes two people's history and cannot be undone cleanly.</p>
+
+<h2>3. Why name and phone only?</h2>
+<table><tr><th style="width:28%">Option</th><th>Gain</th><th style="width:32%">Cost, and when it wins</th></tr>
+<tr><td>Name only</td><td>Fastest possible start.</td><td>Two customers with one name collide; duplicate detection collapses. Wins only for a temporary guest list.</td></tr>
+<tr><td><b>Name + phone (chosen)</b></td><td>The phone is a practical identity: it distinguishes, detects duplicates, searches, and contacts. Extras stay optional, so entry stays fast.</td><td>A customer without a phone cannot enter. Wins for most small businesses.</td></tr>
+<tr><td>Name + phone + address required</td><td>A fuller record from minute one.</td><td>The employee may not know the address, so all entry stops. Wins for a delivery company where the address is the work.</td></tr></table>
+
+<h2>4. The model: two phone columns</h2>
+<div class="code">class Customer(Base):
+    __tablename__ = "customers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    business_id: Mapped[str] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(160), index=True)
+    phone: Mapped[str] = mapped_column(String(32))
+    phone_normalized: Mapped[str] = mapped_column(String(32), index=True)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)</div>
+<p>Every customer belongs to exactly one business. There is no global customer shared between businesses, because each business owns its own relationship with that person. <b>phone</b> keeps exactly what the user typed, for display and trust. <b>phone_normalized</b> is the cleaned, indexed form used only for matching, duplicate detection, and search. One extra column, nothing lost.</p>
+
+<h2>5. The schemas: shape before logic</h2>
+<div class="code">class CustomerCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    phone: str = Field(min_length=5, max_length=32)
+    email: str | None = Field(default=None, max_length=320)
+    address: str | None = Field(default=None, max_length=500)
+    notes: str | None = Field(default=None, max_length=2000)
+    confirm_duplicate: bool = False</div>
+<p>Pydantic proves the shape: required fields, types, lengths. It cannot know whether this phone already exists in this business. That is a service question. The <b>confirm_duplicate</b> flag is the human decision made explicit in the API: false means warn me, true means I saw the warning and I still want a second record.</p>
+
+<h2>6. Phone normalization</h2>
+<div class="code">_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+                               "01234567890123456789")
+
+def normalize_phone(phone: str) -> str:
+    text = phone.translate(_ARABIC_DIGITS).strip()
+    digits = re.sub(r"\D", "", text)
+    if text.startswith("+") or text.startswith("00"):
+        if text.startswith("00"):
+            digits = digits[2:]
+        return "+" + digits
+    return digits</div>
+<div class="code">normalize_phone("0100 123-4567")    -> "01001234567"
+normalize_phone("٠١٠٠١٢٣٤٥٦٧")      -> "01001234567"
+normalize_phone("+20 100 123 4567") -> "+201001234567"
+normalize_phone("00201001234567")   -> "+201001234567"</div>
+<p>Three jobs: convert Arabic-Indic digits, strip every separator, preserve the international marker. It deliberately does <b>not</b> guess a country for local numbers, because a wrong guess merges people from two countries. Normalization fixes format; it does not prove the number is real or reachable.</p>
+
+<h2>7. Create: warn, never merge</h2>
+<div class="code">normalized = normalize_phone(payload.phone)
+if not payload.confirm_duplicate:
+    existing = db.scalars(select(Customer).where(
+        Customer.business_id == business_id,
+        Customer.phone_normalized == normalized)).all()
+    if existing:
+        return error(ResponseSignal.CUSTOMER_DUPLICATE_WARNING,
+                     status.HTTP_409_CONFLICT,
+                     existing_customers=[customer_payload(c)
+                                         for c in existing])</div>
+<p>The duplicate search is scoped to this business: the same phone in another business is a different relationship and no warning. The warning returns the existing customers themselves, so the human decides with evidence, not with a vague message.</p>
+
+<h2>8. List, search, update</h2>
+<div class="code">if q:
+    like = f"%{q.strip()}%"
+    normalized_q = normalize_phone(q)
+    conditions = [Customer.name.ilike(like)]
+    if normalized_q.strip("+"):
+        conditions.append(
+            Customer.phone_normalized.ilike(f"%{normalized_q}%"))
+    query = query.where(or_(*conditions))</div>
+<p>Search matches the name, or the normalized phone when the query contains digits, so the number is found in whatever format it was typed. A letters-only query searches names only; an empty phone pattern must never return every record. Lists are paginated, newest first. Updates apply only the fields sent, and re-normalize the phone when it changes.</p>
+<div class="code">def require_membership(db, user, business_id, write=False):
+    membership = db.scalar(select(Membership).where(
+        Membership.user_id == user.id,
+        Membership.business_id == business_id))
+    if membership is None:
+        return error(ResponseSignal.BUSINESS_NOT_FOUND, 404)
+    if write and membership.role not in (OWNER, ADMIN):
+        return error(ResponseSignal.FORBIDDEN, 403)
+    return None</div>
+<p>A non-member sees <b>business_not_found</b>: we never confirm another business exists. A plain member reads; only owner and admin write.</p>
+
+<h2>9. Products: completing half a tool</h2>
+<div class="code">class ProductUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    base_price_cents: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None</div>
+<div class="code">@catalog_router.get("/businesses/{business_id}/products")
+def list_products(business_id, q=None, limit=50, offset=0, ...):
+    _, err = require_role(db, current_user, business_id)
+    if err:
+        return err
+    query = select(Product).where(Product.business_id == business_id)
+    if q:
+        query = query.where(Product.name.ilike(f"%{q.strip()}%"))
+    products = db.scalars(query.order_by(Product.created_at.desc())
+                          .limit(limit).offset(offset)).all()
+    return ... product_payloads(db, list(products))</div>
+<p>M3 gave product creation and a public catalog showing active products only. M5 adds the owner view: every product including inactive, name search, pagination, and update of name, description, price, and active flag. Deactivating hides a product from the public catalog at once, the owner still sees it, and past orders keep their snapshot prices. The list reuses the bounded bulk payload loader, so variants and options never cause one query per product.</p>
+<div class="card warn"><b>A real bug the tests caught:</b> require_role returns a pair, membership and error. The new routes first unpacked it wrongly and returned the pair itself as the response. The product list test exposed it immediately. Every feature needs a test because correct-looking code still lies.</div>
+
+<h2>10. Every file, class, and function added or updated</h2>
+<table><tr><th style="width:38%">File</th><th>What it does</th></tr>
+<tr><td>src/modules/customers/models.py</td><td>Customer table: business, name, original phone, indexed normalized phone, optional email/address/notes, timestamps.</td></tr>
+<tr><td>src/modules/customers/schemas.py</td><td>Create and update shapes; required name/phone; confirm_duplicate flag.</td></tr>
+<tr><td>src/modules/customers/service.py</td><td>Phone normalization, response payload, controller facade.</td></tr>
+<tr><td>src/modules/customers/__init__.py</td><td>Public exports for easy imports.</td></tr>
+<tr><td>src/routes/customers.py</td><td>Create, list, search, update customers with membership, role, and duplicate warning.</td></tr>
+<tr><td>src/routes/catalog.py</td><td>Added owner product list and product update routes.</td></tr>
+<tr><td>src/modules/catalog/schemas.py</td><td>Added ProductUpdateRequest with non-negative price.</td></tr>
+<tr><td>src/main.py · src/routes/__init__.py</td><td>Register and export the customers router.</td></tr>
+<tr><td>src/models/enums/ResponseEnums.py</td><td>Fixed signals for customers and product list/update.</td></tr>
+<tr><td>src/alembic/env.py</td><td>Register customer models for migration generation.</td></tr>
+<tr><td>src/alembic/versions/60b0eaaa4f38</td><td>Migration creating the customers table and indexes.</td></tr>
+<tr><td>tests/test_m5_manual_data.py</td><td>Normalization, warning and confirm, search, isolation, product list/search/update.</td></tr>
+<tr><td>docs/decisions/ADR-0014</td><td>Decision record with alternatives and limits.</td></tr></table>
+<table><tr><th style="width:38%">Class or function</th><th>Its job</th></tr>
+<tr><td>Customer</td><td>One customer inside one business, two phone forms.</td></tr>
+<tr><td>CustomerCreateRequest</td><td>Entry shape plus the explicit duplicate-confirmation flag.</td></tr>
+<tr><td>CustomerUpdateRequest</td><td>Partial update shape; only sent fields change.</td></tr>
+<tr><td>normalize_phone</td><td>Arabic digits, separator stripping, international marker.</td></tr>
+<tr><td>customer_payload</td><td>Response shape; never exposes the normalized phone.</td></tr>
+<tr><td>CustomerController</td><td>Controller facade inheriting shared behavior.</td></tr>
+<tr><td>create_customer</td><td>Role check, duplicate search, 409 warning or save.</td></tr>
+<tr><td>list_customers</td><td>Paginated list, name or normalized-phone search.</td></tr>
+<tr><td>update_customer</td><td>Business-scoped update, re-normalizes a changed phone.</td></tr>
+<tr><td>list_products</td><td>Owner list including inactive, search, pagination, bulk payloads.</td></tr>
+<tr><td>update_product</td><td>Name, description, price, active flag for an owned product.</td></tr>
+<tr><td>ProductUpdateRequest</td><td>Product update shape and non-negative price rule.</td></tr></table>
+
+<h2>11. Failure cases and honest limits</h2>
+<ul>
+<li>Shared family phone: warning shows the existing customer, human confirms, second record created. Strict uniqueness would break this real case.</li>
+<li>Two simultaneous creates with the same phone can both pass the application-level check. A strict unique constraint was rejected because confirmed duplicates are legitimate. Known, documented limit.</li>
+<li>A local number and its international form do not match after normalization, because we refuse to guess the country.</li>
+<li>Letters-only search never matches by empty phone pattern.</li>
+<li>No delete, by decision, until soft delete and audit trail exist. Deleting without them destroys history the project promises to preserve.</li>
+</ul>
+
+<h2 class="pagebreak">12. Stop and check</h2>
+<p><b>Q1:</b> Why never merge a duplicate customer automatically?</p>
+<p><b>Q2:</b> Why two phone columns instead of one?</p>
+<p><b>Q3:</b> Why does the owner see inactive products while the public catalog does not?</p>
+<p><b>Q4:</b> What is the sharpest limit of the duplicate warning?</p>
+<div class="card"><b>Answers:</b> 1. A wrong merge mixes two people's history and cannot be undone cleanly; the human decides. 2. The original is for display and trust, the normalized form is for matching and search. 3. The owner manages and reactivates; the customer buys only what is available. 4. Simultaneous creates can pass the application check, and no database constraint stops them because confirmed duplicates are legitimate.</div>
+
+<h2>13. Interview answer</h2>
+<p>We designed manual entry around the smallest identity that works: name and phone required, everything else optional to keep friction low. The phone is normalized to one canonical form for matching while the original text is preserved, and a duplicate inside one business returns a warning with the existing records, requiring explicit human confirmation instead of strict uniqueness or silent merging, because shared phones are real and wrong merges are irreversible. Every record is business-scoped, writes are owner/admin, lists are paginated, and delete waits for soft delete plus an audit trail.</p>
+<div class="card"><b>Memory sentence:</b> fast entry, phone as identity, warning instead of merging, original kept and normalized for search.</div>
+</body></html>
