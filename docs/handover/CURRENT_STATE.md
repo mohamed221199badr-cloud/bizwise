@@ -96,3 +96,6 @@ Generic orders implemented locally: guest/account ordering, snapshots, server to
 Manual customers and product management implemented locally on feature/m5-manual-data. Migration 60b0eaaa4f38. Tests 30 passed, 1 warning. Not committed/pushed/deployed. Open decisions: RLS, audit trail, soft deletes.
 
 Logging added 19 Dec 2026: central logger, response middleware, exception-handler and try/except boundary logs, no secrets/PII. Tests 31 passed, 1 warning.
+
+## Audit event log and soft delete (20 Dec 2026)
+Event log beside current tables, ORM-listener capture, soft delete with restore for customers/products, owner/admin activity timeline, events kept forever. ADR-0015.

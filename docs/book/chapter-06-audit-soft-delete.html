@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@page{size:A4;margin:18mm 16mm;@bottom-center{content:"BIZWISE — Chapter 6 · Audit and Soft Delete · " counter(page)}}
+body{font-family:DejaVu Sans,sans-serif;color:#17202a;line-height:1.6;font-size:11pt}
+.cover{height:255mm;position:relative;color:white;border-radius:18px;overflow:hidden;background:#062f2b}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,35,32,.92),rgba(3,35,32,.25) 48%,rgba(3,35,32,.78))}.cover .content{position:absolute;left:18mm;right:18mm;top:18mm}.badge{display:inline-block;background:#d4a017;color:#10231f;padding:6px 12px;border-radius:20px;font-weight:700}
+.cover h1{font-size:34pt;line-height:1.15;margin:10px 0}.cover p{font-size:14pt;color:#e7f5ef}.cover .small{font-size:11pt;color:#cfe8dc}
+h2{color:#0b6e4f;border-bottom:2px solid #bfe3d4;padding-bottom:5px;margin-top:22px}h3{color:#145a7a}
+.card{background:#eef7f2;border-left:5px solid #0b6e4f;padding:12px 16px;margin:14px 0;border-radius:6px}
+.warn{background:#fff4e5;border-left-color:#d97706}
+.code{background:#111827;color:#e5e7eb;padding:12px;border-radius:8px;font-family:DejaVu Sans Mono,monospace;font-size:9pt;white-space:pre-wrap;word-break:break-word;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed}th,td{border:1px solid #cbd5e1;padding:7px;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere}th{background:#0b6e4f;color:white}
+.flow{display:flex;gap:6px;flex-wrap:wrap}.flow span{background:#145a7a;color:white;padding:8px 10px;border-radius:20px;font-weight:700}
+.pagebreak{break-before:page}
+</style></head><body>
+<section class="cover"><img src="assets/chapter-03-cover.webp"><div class="shade"></div><div class="content"><span class="badge">BIZWISE BOOK · CHAPTER 6</span><h1>Nothing<br>Disappears</h1><p>Audit event log and soft delete: every change recorded with its actor, every deletion recoverable, every restore honest about conflicts.</p><p class="small">Implemented locally 20 December 2026 · Tests: 37 passed, 1 warning · Branch feature/audit-soft-delete · Not committed, pushed, or deployed</p></div></section>
+
+<h2>1. The real situation</h2>
+<p>An employee deletes a customer by mistake, or changes a product price. The owner asks two questions: who did it, and can we get it back? Before this chapter, the honest answer to both was no.</p>
+<div class="card"><b>Mohamed's decisions:</b> everything at once; an event log beside current tables, not full event sourcing; soft delete with restore; automatic ORM-listener capture; owner and admin read activity; events kept forever; deleted rows free their unique values and restore fails on conflict.</div>
+
+<h2>2. Practical, technical, AI</h2>
+<p><b>Practical:</b> one activity timeline for the whole business, and a deleted list the owner can restore from.</p>
+<p><b>Technical:</b> events and changes commit in one transaction, so there is no change without an event and no event without a change. Partial unique indexes keep uniqueness for active rows only.</p>
+<p><b>AI:</b> timestamped events with before and after values are the stream an AI assistant later reads, through the same owner and admin permission checks, to explain why sales changed.</p>
+
+<h2>3. The event</h2>
+<div class="flow"><span>Write</span><span>ORM listener</span><span>Event row</span><span>One commit</span><span>Activity timeline</span></div>
+<div class="code">class EventLog(Base):
+    __tablename__ = "event_log"
+    business_id, actor_user_id, entity_type, entity_id
+    action            # created / updated / soft_deleted / restored / deleted
+    before_values, after_values   # JSON, secrets excluded
+    request_id, created_at</div>
+<p>The listener runs on session flush and inspects new, dirty, and deleted objects. No service can forget to record an event, because recording is not the service's job anymore.</p>
+
+<h2>4. Soft delete</h2>
+<div class="code">class SoftDeleteMixin:
+    deleted_at: Mapped[datetime | None]
+    deleted_by: Mapped[str | None]</div>
+<p>Every entity inherits the mixin. Normal queries filter deleted rows out. The deleted list is the only window that sees them. Restore clears both markers and writes its own event.</p>
+<div class="card warn"><b>Restore conflict:</b> delete a product with slug burger, create a new burger, then restore the old one. The restore fails with restore_conflict and the owner resolves it. The system never silently merges or overwrites.</div>
+
+<h2>5. Decisions and alternatives</h2>
+<table><tr><th>Decision</th><th>Chosen</th><th>Alternative and when it wins</th></tr>
+<tr><td>History shape</td><td>Event log beside current tables</td><td>Full event sourcing wins when state must be rebuilt at any past moment; it rewrites every write path</td></tr>
+<tr><td>Capture</td><td>Automatic ORM listeners</td><td>Explicit service calls win for richer event names; database triggers win when manual SQL must be caught</td></tr>
+<tr><td>Delete</td><td>Soft delete with restore</td><td>Hard delete wins only for data that must legally disappear</td></tr>
+<tr><td>Retention</td><td>Forever, owner/admin read</td><td>Expiry wins when storage cost or privacy law demands it</td></tr></table>
+
+<h2>6. Failure cases</h2>
+<table><tr><th>Failure</th><th>What happens</th></tr>
+<tr><td>Change commits, event fails</td><td>Same transaction: both roll back together</td></tr>
+<tr><td>Guest order, no actor</td><td>Actor stays empty, request ID still recorded</td></tr>
+<tr><td>Password change</td><td>Password hash is excluded from event values</td></tr>
+<tr><td>Restore after slug reuse</td><td>409 restore_conflict, owner resolves</td></tr></table>
+
+<h2 class="pagebreak">7. Every file, class, and function</h2>
+<table><tr><th>File</th><th>What changed and why</th></tr>
+<tr><td>src/db/session.py</td><td>SoftDeleteMixin, EventLog, snapshot with secret exclusion, flush listener capturing created, updated, soft_deleted, restored, deleted</td></tr>
+<tr><td>src/db/__init__.py</td><td>Exports EventLog and SoftDeleteMixin</td></tr>
+<tr><td>src/modules/identity.py</td><td>User, Business, Membership inherit soft delete; email, Google subject, slug, membership uniqueness become partial indexes on active rows</td></tr>
+<tr><td>src/modules/catalog/models.py</td><td>All catalog entities inherit soft delete; slug, SKU, and link uniqueness become partial indexes</td></tr>
+<tr><td>src/modules/orders/models.py</td><td>Order, OrderItem, OrderItemOption, OrderIdempotencyRecord inherit soft delete</td></tr>
+<tr><td>src/modules/customers/models.py</td><td>Customer inherits soft delete</td></tr>
+<tr><td>src/routes/customers.py</td><td>Delete, deleted list, restore endpoints; normal queries filter deleted rows</td></tr>
+<tr><td>src/routes/catalog.py</td><td>Product delete, deleted list, restore with conflict check, owner/admin activity timeline; public catalog filters deleted rows</td></tr>
+<tr><td>src/models/enums/ResponseEnums.py</td><td>Deleted, restored, deleted-list, restore-conflict, and activity signals</td></tr>
+<tr><td>src/alembic/versions/5ddd622513e8</td><td>Migration: event_log table, deleted columns, partial unique indexes</td></tr>
+<tr><td>tests/test_audit_soft_delete.py</td><td>Customer delete, restore, activity events, secret exclusion; product slug reuse and restore conflict</td></tr>
+<tr><td>docs/decisions/ADR-0015</td><td>Decision record with alternatives and consequences</td></tr></table>
+
+<h2>8. Stop and check</h2>
+<p><b>Q1.</b> Why capture events in the ORM listener instead of each service? <b>A.</b> A forgotten service call loses history exactly where the mistake happened; the listener cannot forget.</p>
+<p><b>Q2.</b> Why is the event in the same transaction? <b>A.</b> So change and proof commit or roll back together.</p>
+<p><b>Q3.</b> Interview answer: we keep current tables for reads and an append-only event log for history, soft delete for recovery, partial unique indexes for active-row uniqueness, and permission-checked event access for future AI tools.</p>
+</body></html>

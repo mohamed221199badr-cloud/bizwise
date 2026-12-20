@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from db.session import Base
+from db.session import Base, SoftDeleteMixin
 
 
 def utcnow():
@@ -25,7 +25,7 @@ class OrderStatus(str, enum.Enum):
     CANCELLED = "cancelled"
 
 
-class Order(Base):
+class Order(SoftDeleteMixin, Base):
     __tablename__ = "orders"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -41,7 +41,7 @@ class Order(Base):
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
 
 
-class OrderItem(Base):
+class OrderItem(SoftDeleteMixin, Base):
     __tablename__ = "order_items"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -58,7 +58,7 @@ class OrderItem(Base):
     options: Mapped[list["OrderItemOption"]] = relationship(back_populates="order_item", cascade="all, delete-orphan")
 
 
-class OrderItemOption(Base):
+class OrderItemOption(SoftDeleteMixin, Base):
     __tablename__ = "order_item_options"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -71,7 +71,7 @@ class OrderItemOption(Base):
     order_item: Mapped[OrderItem] = relationship(back_populates="options")
 
 
-class OrderIdempotencyRecord(Base):
+class OrderIdempotencyRecord(SoftDeleteMixin, Base):
     __tablename__ = "order_idempotency_records"
     __table_args__ = (UniqueConstraint("business_id", "idempotency_key", name="uq_order_idempotency_business_key"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

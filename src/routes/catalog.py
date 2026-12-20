@@ -3,7 +3,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db.session import get_db
+from datetime import datetime, timezone
+import json
+
+from db.session import EventLog, get_db
 from models import ResponseSignal
 from modules.catalog.models import (
     Attribute, BusinessDomain, Category, Option, OptionGroup, Product,
@@ -77,7 +80,7 @@ def create_product(business_id, payload: ProductCreateRequest, current_user=Depe
         category = db.get(Category, payload.category_id)
         if category is None or category.business_id != business_id:
             return error(ResponseSignal.CATEGORY_NOT_FOUND, 404)
-    if db.scalar(select(Product).where(Product.business_id == business_id, Product.slug == payload.slug)):
+    if db.scalar(select(Product).where(Product.business_id == business_id, Product.slug == payload.slug, Product.deleted_at.is_(None))):
         return error(ResponseSignal.PRODUCT_ALREADY_EXISTS, 409)
     try:
         product = Product(business_id=business_id, **payload.model_dump())
@@ -182,11 +185,11 @@ def price_quote(business_id, product_id, payload: PriceQuoteRequest, current_use
 
 @catalog_router.get("/public/businesses/{business_slug}/catalog")
 def public_catalog(business_slug, limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db)):
-    business = db.scalar(select(Business).where(Business.slug == business_slug, Business.status == "active"))
+    business = db.scalar(select(Business).where(Business.slug == business_slug, Business.status == "active", Business.deleted_at.is_(None)))
     if business is None:
         return error(ResponseSignal.BUSINESS_NOT_FOUND, 404)
-    categories = db.scalars(select(Category).where(Category.business_id == business.id, Category.is_active.is_(True)).order_by(Category.sort_order)).all()
-    products = db.scalars(select(Product).where(Product.business_id == business.id, Product.is_active.is_(True)).order_by(Product.name).limit(limit).offset(offset)).all()
+    categories = db.scalars(select(Category).where(Category.business_id == business.id, Category.is_active.is_(True), Category.deleted_at.is_(None)).order_by(Category.sort_order)).all()
+    products = db.scalars(select(Product).where(Product.business_id == business.id, Product.is_active.is_(True), Product.deleted_at.is_(None)).order_by(Product.name).limit(limit).offset(offset)).all()
     return JSONResponse(status_code=200, content={
         "signal": ResponseSignal.CATALOG_FOUND.value,
         "business": {"id": business.id, "name": business.name, "slug": business.slug},
@@ -202,7 +205,7 @@ def list_products(business_id, q: str | None = Query(default=None, max_length=20
     _, err = require_role(db, current_user, business_id)
     if err:
         return err
-    query = select(Product).where(Product.business_id == business_id)
+    query = select(Product).where(Product.business_id == business_id, Product.deleted_at.is_(None))
     if q:
         query = query.where(Product.name.ilike(f"%{q.strip()}%"))
     products = db.scalars(query.order_by(Product.created_at.desc()).limit(limit).offset(offset)).all()
@@ -229,3 +232,60 @@ def update_product(business_id, product_id, payload: ProductUpdateRequest,
     return JSONResponse(status_code=200, content={
         "signal": ResponseSignal.PRODUCT_UPDATED.value,
         "product": product_payload(db, product)})
+
+
+@catalog_router.delete("/businesses/{business_id}/products/{product_id}")
+def delete_product(business_id, product_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id, write=True)
+    if err:
+        return err
+    product = get_owned_product(db, business_id, product_id)
+    if product is None:
+        return error(ResponseSignal.PRODUCT_NOT_FOUND, 404)
+    product.deleted_at = datetime.now(timezone.utc)
+    product.deleted_by = current_user.id
+    db.commit()
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.PRODUCT_DELETED.value, "product_id": product_id})
+
+
+@catalog_router.get("/businesses/{business_id}/products/deleted")
+def list_deleted_products(business_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id, write=True)
+    if err:
+        return err
+    rows = db.scalars(select(Product).where(Product.business_id == business_id, Product.deleted_at.is_not(None))).all()
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.PRODUCT_DELETED_LIST.value, "products": product_payloads(db, list(rows))})
+
+
+@catalog_router.post("/businesses/{business_id}/products/{product_id}/restore")
+def restore_product(business_id, product_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id, write=True)
+    if err:
+        return err
+    product = db.scalar(select(Product).where(Product.id == product_id, Product.business_id == business_id, Product.deleted_at.is_not(None)))
+    if product is None:
+        return error(ResponseSignal.PRODUCT_NOT_FOUND, 404)
+    conflict = db.scalar(select(Product).where(Product.business_id == business_id, Product.slug == product.slug, Product.deleted_at.is_(None), Product.id != product.id))
+    if conflict is not None:
+        return error(ResponseSignal.RESTORE_CONFLICT, 409)
+    product.deleted_at = None
+    product.deleted_by = None
+    db.commit()
+    db.refresh(product)
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.PRODUCT_RESTORED.value, "product": product_payload(db, product)})
+
+
+@catalog_router.get("/businesses/{business_id}/activity")
+def list_activity(business_id, limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+                  current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    _, err = require_role(db, current_user, business_id, write=True)
+    if err:
+        return err
+    rows = db.scalars(select(EventLog).where(EventLog.business_id == business_id).order_by(EventLog.created_at.desc()).limit(limit).offset(offset)).all()
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.ACTIVITY_LIST.value, "events": [{
+        "id": r.id, "actor_user_id": r.actor_user_id, "entity_type": r.entity_type,
+        "entity_id": r.entity_id, "action": r.action,
+        "before": json.loads(r.before_values) if r.before_values else None,
+        "after": json.loads(r.after_values) if r.after_values else None,
+        "request_id": r.request_id, "created_at": r.created_at.isoformat(),
+    } for r in rows]})

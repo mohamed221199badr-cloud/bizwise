@@ -3,6 +3,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from datetime import datetime, timezone
+
 from db.session import get_db
 from helpers.logging_config import get_logger
 
@@ -41,7 +43,7 @@ def create_customer(business_id, payload: CustomerCreateRequest,
     if not payload.confirm_duplicate:
         existing = db.scalars(select(Customer).where(
             Customer.business_id == business_id,
-            Customer.phone_normalized == normalized)).all()
+            Customer.phone_normalized == normalized, Customer.deleted_at.is_(None))).all()
         if existing:
             logger.warning("customer_duplicate_warning business_id=%s existing=%s", business_id, len(existing))
             return error(ResponseSignal.CUSTOMER_DUPLICATE_WARNING, status.HTTP_409_CONFLICT,
@@ -63,7 +65,7 @@ def list_customers(business_id, q: str | None = Query(default=None, max_length=1
     err = require_membership(db, current_user, business_id)
     if err:
         return err
-    query = select(Customer).where(Customer.business_id == business_id)
+    query = select(Customer).where(Customer.business_id == business_id, Customer.deleted_at.is_(None))
     if q:
         like = f"%{q.strip()}%"
         normalized_q = normalize_phone(q)
@@ -84,7 +86,7 @@ def update_customer(business_id, customer_id, payload: CustomerUpdateRequest,
     if err:
         return err
     customer = db.scalar(select(Customer).where(
-        Customer.id == customer_id, Customer.business_id == business_id))
+        Customer.id == customer_id, Customer.business_id == business_id, Customer.deleted_at.is_(None)))
     if customer is None:
         return error(ResponseSignal.CUSTOMER_NOT_FOUND, status.HTTP_404_NOT_FOUND)
     data = payload.model_dump(exclude_unset=True)
@@ -100,3 +102,41 @@ def update_customer(business_id, customer_id, payload: CustomerUpdateRequest,
     db.refresh(customer)
     return JSONResponse(status_code=200, content={
         "signal": ResponseSignal.CUSTOMER_UPDATED.value, "customer": customer_payload(customer)})
+
+
+@customers_router.delete("/businesses/{business_id}/customers/{customer_id}")
+def delete_customer(business_id, customer_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    err = require_membership(db, current_user, business_id, write=True)
+    if err:
+        return err
+    customer = db.scalar(select(Customer).where(Customer.id == customer_id, Customer.business_id == business_id, Customer.deleted_at.is_(None)))
+    if customer is None:
+        return error(ResponseSignal.CUSTOMER_NOT_FOUND, status.HTTP_404_NOT_FOUND)
+    customer.deleted_at = datetime.now(timezone.utc)
+    customer.deleted_by = current_user.id
+    db.commit()
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.CUSTOMER_DELETED.value, "customer_id": customer_id})
+
+
+@customers_router.get("/businesses/{business_id}/customers/deleted")
+def list_deleted_customers(business_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    err = require_membership(db, current_user, business_id, write=True)
+    if err:
+        return err
+    rows = db.scalars(select(Customer).where(Customer.business_id == business_id, Customer.deleted_at.is_not(None))).all()
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.CUSTOMER_DELETED_LIST.value, "customers": [customer_payload(c) for c in rows]})
+
+
+@customers_router.post("/businesses/{business_id}/customers/{customer_id}/restore")
+def restore_customer(business_id, customer_id, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    err = require_membership(db, current_user, business_id, write=True)
+    if err:
+        return err
+    customer = db.scalar(select(Customer).where(Customer.id == customer_id, Customer.business_id == business_id, Customer.deleted_at.is_not(None)))
+    if customer is None:
+        return error(ResponseSignal.CUSTOMER_NOT_FOUND, status.HTTP_404_NOT_FOUND)
+    customer.deleted_at = None
+    customer.deleted_by = None
+    db.commit()
+    db.refresh(customer)
+    return JSONResponse(status_code=200, content={"signal": ResponseSignal.CUSTOMER_RESTORED.value, "customer": customer_payload(customer)})

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from db.session import Base
+from db.session import Base, SoftDeleteMixin
 
 
 def utcnow():
@@ -15,7 +15,7 @@ def new_id():
     return str(uuid.uuid4())
 
 
-class Customer(Base):
+class Customer(SoftDeleteMixin, Base):
     __tablename__ = "customers"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)

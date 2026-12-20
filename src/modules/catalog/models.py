@@ -2,10 +2,10 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from db.session import Base
+from db.session import Base, SoftDeleteMixin
 
 
 def utcnow():
@@ -29,18 +29,18 @@ class AttributeValueType(str, enum.Enum):
     CHOICE = "choice"
 
 
-class BusinessDomain(Base):
+class BusinessDomain(SoftDeleteMixin, Base):
     __tablename__ = "business_domains"
-    __table_args__ = (UniqueConstraint("business_id", "domain_key", name="uq_business_domain"),)
+    __table_args__ = (Index("uq_business_domain_active", "business_id", "domain_key", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     domain_key: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(32), default="active")
 
 
-class Category(Base):
+class Category(SoftDeleteMixin, Base):
     __tablename__ = "categories"
-    __table_args__ = (UniqueConstraint("business_id", "slug", name="uq_category_business_slug"),)
+    __table_args__ = (Index("uq_category_business_slug_active", "business_id", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     parent_id: Mapped[str | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
@@ -50,9 +50,9 @@ class Category(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
-class Product(Base):
+class Product(SoftDeleteMixin, Base):
     __tablename__ = "products"
-    __table_args__ = (UniqueConstraint("business_id", "slug", name="uq_product_business_slug"),)
+    __table_args__ = (Index("uq_product_business_slug_active", "business_id", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     category_id: Mapped[str | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
@@ -69,9 +69,9 @@ class Product(Base):
     option_groups: Mapped[list["OptionGroup"]] = relationship(back_populates="product")
 
 
-class Attribute(Base):
+class Attribute(SoftDeleteMixin, Base):
     __tablename__ = "attributes"
-    __table_args__ = (UniqueConstraint("business_id", "slug", name="uq_attribute_business_slug"),)
+    __table_args__ = (Index("uq_attribute_business_slug_active", "business_id", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
@@ -79,9 +79,9 @@ class Attribute(Base):
     value_type: Mapped[AttributeValueType] = mapped_column(Enum(AttributeValueType, native_enum=False, length=32))
 
 
-class ProductAttribute(Base):
+class ProductAttribute(SoftDeleteMixin, Base):
     __tablename__ = "product_attributes"
-    __table_args__ = (UniqueConstraint("product_id", "attribute_id", name="uq_product_attribute"),)
+    __table_args__ = (Index("uq_product_attribute_active", "product_id", "attribute_id", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
@@ -91,9 +91,9 @@ class ProductAttribute(Base):
     value_boolean: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
-class Variant(Base):
+class Variant(SoftDeleteMixin, Base):
     __tablename__ = "variants"
-    __table_args__ = (UniqueConstraint("business_id", "sku", name="uq_variant_business_sku"),)
+    __table_args__ = (Index("uq_variant_business_sku_active", "business_id", "sku", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
@@ -105,9 +105,9 @@ class Variant(Base):
     product: Mapped[Product] = relationship(back_populates="variants")
 
 
-class VariantAttributeValue(Base):
+class VariantAttributeValue(SoftDeleteMixin, Base):
     __tablename__ = "variant_attribute_values"
-    __table_args__ = (UniqueConstraint("variant_id", "attribute_id", name="uq_variant_attribute"),)
+    __table_args__ = (Index("uq_variant_attribute_active", "variant_id", "attribute_id", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
     variant_id: Mapped[str] = mapped_column(ForeignKey("variants.id", ondelete="CASCADE"), index=True)
@@ -115,7 +115,7 @@ class VariantAttributeValue(Base):
     value_text: Mapped[str] = mapped_column(String(500))
 
 
-class OptionGroup(Base):
+class OptionGroup(SoftDeleteMixin, Base):
     __tablename__ = "option_groups"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -130,7 +130,7 @@ class OptionGroup(Base):
     options: Mapped[list["Option"]] = relationship(back_populates="option_group")
 
 
-class Option(Base):
+class Option(SoftDeleteMixin, Base):
     __tablename__ = "options"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     business_id: Mapped[str] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
